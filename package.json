@@ -85,5 +85,5 @@
     "vite-plugin-singlefile": "^2.3.3"
   },
   "description": "An immunization discussion game: a shared stage, phone voting and solo play, with every question citing public sources.",
-  "license": "MIT"
+  "license": "UNLICENSED"
 }

@@ -163,9 +163,9 @@ Anything prefixed `VITE_` ships to the browser.
 
 Built September to October 2026 over 1,140 commits in a private repository. The full history includes personal notes and private configuration, so this repository is a cleaned public snapshot. The rater-agreement measurement and this documentation were added for this release in October 2026.
 
-## License
+## Copyright
 
-MIT, Copyright (c) 2026 Kevin Madden. See [LICENSE](LICENSE).
+Copyright Kevin Madden. All rights reserved. Shared for viewing as portfolio work. No license is granted to use, copy or modify.
 
 Player names in tests and fixtures are fictional. Question content summarizes the public sources each question cites.
 IBM Plex fonts are under the SIL Open Font License (`public/assets/fonts/`).
