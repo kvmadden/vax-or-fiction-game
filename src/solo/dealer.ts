@@ -58,9 +58,18 @@ export function buildTopicRotation(sequence: readonly string[], meta: SoloMeta):
   return [...core, ...alternates];
 }
 
+/** The kind-order searches already done, by round length and kind counts (see orderKindVariety). */
+const KIND_PLAN_MEMOS = new Map<string, Map<string, unknown>>();
+
 /** Uses the fewest same-kind neighbors the kind counts allow (9.4). Ties keep the input's kind order. A lone kind
  *  stays between repeated kinds whenever an equal-pair-minimum order can do that. Within each third, items prefer
- *  the difficulty levels named in 9.4 and fall back to the closest available level. */
+ *  the difficulty levels named in 9.4 and fall back to the closest available level.
+ *
+ *  Format variety (Kevin, 2026-11-12, "way too much true or false again and again"): whenever a round has more than
+ *  one kind, its first three questions never share one kind, and among the orders with the fewest same-kind
+ *  neighbors the dealer picks one whose longest same-kind run is as short as the counts allow. A topic with ten true
+ *  or false and five others plays at most two of a kind in a row. A topic with fewer other kinds spreads them out
+ *  instead of letting the true or false questions bunch up. */
 export function orderKindVariety(ids: readonly string[], questions: readonly Question[], meta: SoloMeta): string[] {
   const byId = byIdMap(questions);
   const kinds: QuestionKind[] = [];
@@ -77,8 +86,18 @@ export function orderKindVariety(ids: readonly string[], questions: readonly Que
   if (ids.length < 2) return [...ids];
 
   const kindCounts = kinds.map((kind) => idsByKind.get(kind)?.length ?? 0);
-  type KindPlan = { pairs: number; collisionPositions: number[]; loneEnds: number; kinds: number[] };
-  const memo = new Map<string, KindPlan>();
+  type KindPlan = { monotoneOpening: number; pairs: number; maxRun: number; collisionPositions: number[]; loneEnds: number; kinds: number[] };
+  const OPENING = 3;
+  const mixedKinds = kinds.length > 1;
+  // The plan depends only on the round's length and how many questions each kind has, never on which questions they are, so every
+  // order the dealer tries for one round (and a replay of it) shares one search (backgrounds pass, 2026-11-13: it was a 425ms frame at 4x CPU).
+  const memoKey = `${ids.length}|${kindCounts.join(',')}`;
+  let memo = KIND_PLAN_MEMOS.get(memoKey) as Map<string, KindPlan> | undefined;
+  if (!memo) {
+    memo = new Map<string, KindPlan>();
+    if (KIND_PLAN_MEMOS.size > 64) KIND_PLAN_MEMOS.clear();
+    KIND_PLAN_MEMOS.set(memoKey, memo);
+  }
   const compareCollisionPositions = (candidate: readonly number[], current: readonly number[]): number => {
     for (let index = 0; index < candidate.length; index += 1) {
       const candidatePosition = candidate[index];
@@ -89,10 +108,10 @@ export function orderKindVariety(ids: readonly string[], questions: readonly Que
     }
     return 0;
   };
-  const scheduleKinds = (remaining: readonly number[], previous: number, first: number): KindPlan => {
+  const scheduleKinds = (remaining: readonly number[], previous: number, run: number): KindPlan => {
     const remainingTotal = remaining.reduce((sum, count) => sum + count, 0);
-    if (remainingTotal === 0) return { pairs: 0, collisionPositions: [], loneEnds: 0, kinds: [] };
-    const key = `${remaining.join(',')}|${previous}|${first}`;
+    if (remainingTotal === 0) return { monotoneOpening: 0, pairs: 0, maxRun: 0, collisionPositions: [], loneEnds: 0, kinds: [] };
+    const key = `${remaining.join(',')}|${previous}|${run}`;
     const cached = memo.get(key);
     if (cached) return cached;
     const choices = kinds
@@ -103,29 +122,36 @@ export function orderKindVariety(ids: readonly string[], questions: readonly Que
     for (const choice of choices) {
       const next = [...remaining];
       next[choice] = (next[choice] ?? 0) - 1;
-      const nextFirst = first < 0 ? choice : first;
-      const tail = scheduleKinds(next, choice, nextFirst);
+      const nextRun = previous === choice ? run + 1 : 1;
+      const position = ids.length - remainingTotal;
+      const tail = scheduleKinds(next, choice, nextRun);
       const endpointPenalty = (remainingTotal === ids.length && kindCounts[choice] === 1 ? 1 : 0)
         + (remainingTotal === 1 && kindCounts[choice] === 1 ? 1 : 0);
       const candidate: KindPlan = {
+        monotoneOpening: tail.monotoneOpening + (mixedKinds && position === OPENING - 1 && nextRun >= OPENING ? 1 : 0),
         pairs: tail.pairs + (previous === choice ? 1 : 0),
+        maxRun: Math.max(nextRun, tail.maxRun),
         collisionPositions: previous === choice ? [ids.length - remainingTotal, ...tail.collisionPositions] : tail.collisionPositions,
         loneEnds: tail.loneEnds + endpointPenalty,
         kinds: [choice, ...tail.kinds],
       };
       const collisionOrder = best ? compareCollisionPositions(candidate.collisionPositions, best.collisionPositions) : 0;
-      if (!best || candidate.pairs < best.pairs
-        || (candidate.pairs === best.pairs && candidate.loneEnds < best.loneEnds)
-        || (candidate.pairs === best.pairs && candidate.loneEnds === best.loneEnds && collisionOrder > 0)) {
+      const sameShape = best !== null && candidate.monotoneOpening === best.monotoneOpening
+        && candidate.pairs === best.pairs && candidate.maxRun === best.maxRun;
+      if (!best || candidate.monotoneOpening < best.monotoneOpening
+        || (candidate.monotoneOpening === best.monotoneOpening && candidate.pairs < best.pairs)
+        || (candidate.monotoneOpening === best.monotoneOpening && candidate.pairs === best.pairs && candidate.maxRun < best.maxRun)
+        || (sameShape && candidate.loneEnds < best.loneEnds)
+        || (sameShape && candidate.loneEnds === best.loneEnds && collisionOrder > 0)) {
         best = candidate;
       }
     }
-    const result = best ?? { pairs: 0, collisionPositions: [], loneEnds: 0, kinds: [] };
+    const result = best ?? { monotoneOpening: 0, pairs: 0, maxRun: 0, collisionPositions: [], loneEnds: 0, kinds: [] };
     memo.set(key, result);
     return result;
   };
 
-  const plan = scheduleKinds(kindCounts, -1, -1);
+  const plan = scheduleKinds(kindCounts, -1, 0);
   const firstThird = Math.round(ids.length / 3);
   const secondEnd = firstThird * 2;
   const bandPenalty = (id: string, position: number): number => {
@@ -136,11 +162,11 @@ export function orderKindVariety(ids: readonly string[], questions: readonly Que
     if (band === 1) return level === 'medium' || level === 'hard' ? 0 : level === 'easy' ? 1 : 2;
     return level === 'hard' || level === 'expert' ? 0 : level === 'medium' ? 1 : 2;
   };
-  const levelPenalty = (id: string, position: number): number => {
+  const levelPenalty = (id: string, position: number, queues: ReadonlyMap<QuestionKind, string[]>): number => {
     const level = meta.get(id)?.difficulty;
     if (level !== 'easy' && level !== 'medium' && level !== 'hard' && level !== 'expert') return 0;
     const band = position < firstThird ? 0 : position < secondEnd ? 1 : 2;
-    const remainingLevels = [...idsByKind.values()].flat().map((remainingId) => meta.get(remainingId)?.difficulty);
+    const remainingLevels = [...queues.values()].flat().map((remainingId) => meta.get(remainingId)?.difficulty);
     const hardCount = remainingLevels.filter((remainingLevel) => remainingLevel === 'hard').length;
     const expertCount = remainingLevels.filter((remainingLevel) => remainingLevel === 'expert').length;
     const finalSlots = ids.length - secondEnd;
@@ -150,25 +176,77 @@ export function orderKindVariety(ids: readonly string[], questions: readonly Que
     if (band === 1 && reserveHard) return 2;
     return bandPenalty(id, position);
   };
-  const ordered: string[] = [];
-  for (const [position, kindIndex] of plan.kinds.entries()) {
-    const kind = kinds[kindIndex];
-    if (kind === undefined) continue;
-    const queue = idsByKind.get(kind);
-    if (!queue?.length) continue;
-    let chosenIndex = 0;
-    let chosenPenalty = Number.POSITIVE_INFINITY;
-    for (let index = 0; index < queue.length; index += 1) {
-      const id = queue[index];
-      if (id === undefined) continue;
-      const penalty = levelPenalty(id, position);
-      if (penalty < chosenPenalty) {
-        chosenIndex = index;
-        chosenPenalty = penalty;
-      }
+  // Every kind pattern that ties the plan on opening, neighbors, longest run and lone ends, the plan's own first.
+  // The fixed shape leaves few places for each kind, so the dealer tries each pattern's level fit and keeps the best.
+  const patterns: number[][] = [plan.kinds];
+  const PATTERN_LIMIT = 400;
+  const dead = new Set<string>();
+  const walk = (remaining: number[], previous: number, run: number, pairs: number, lone: number, opening: number, prefix: number[]): boolean => {
+    if (patterns.length >= PATTERN_LIMIT) return true;
+    const remainingTotal = remaining.reduce((sum, count) => sum + count, 0);
+    if (remainingTotal === 0) {
+      if (pairs !== plan.pairs || lone !== plan.loneEnds || opening !== plan.monotoneOpening) return false;
+      if (!prefix.every((kind, index) => kind === plan.kinds[index])) patterns.push([...prefix]);
+      return true;
     }
-    const [chosen] = queue.splice(chosenIndex, 1);
-    if (chosen !== undefined) ordered.push(chosen);
+    const key = `${remaining.join(',')}|${previous}|${run}|${pairs}|${lone}|${opening}`;
+    if (dead.has(key)) return false;
+    let found = false;
+    const position = ids.length - remainingTotal;
+    for (let choice = 0; choice < kinds.length; choice += 1) {
+      if ((remaining[choice] ?? 0) === 0) continue;
+      const nextRun = previous === choice ? run + 1 : 1;
+      const nextPairs = pairs + (previous === choice ? 1 : 0);
+      const nextOpening = opening + (mixedKinds && position === OPENING - 1 && nextRun >= OPENING ? 1 : 0);
+      const nextLone = lone + (remainingTotal === ids.length && kindCounts[choice] === 1 ? 1 : 0)
+        + (remainingTotal === 1 && kindCounts[choice] === 1 ? 1 : 0);
+      if (nextRun > plan.maxRun || nextPairs > plan.pairs || nextOpening > plan.monotoneOpening || nextLone > plan.loneEnds) continue;
+      const next = [...remaining];
+      next[choice] = (next[choice] ?? 0) - 1;
+      prefix.push(choice);
+      if (walk(next, choice, nextRun, nextPairs, nextLone, nextOpening, prefix)) found = true;
+      prefix.pop();
+      if (patterns.length >= PATTERN_LIMIT) return true;
+    }
+    if (!found) dead.add(key);
+    return found;
+  };
+  if (mixedKinds && ids.some((id) => meta.get(id)?.difficulty)) walk([...kindCounts], -1, 0, 0, 0, 0, []);
+  const assign = (pattern: readonly number[]): string[] => {
+    const queues = new Map<QuestionKind, string[]>([...idsByKind.entries()].map(([kind, queue]) => [kind, [...queue]]));
+    const result: string[] = [];
+    for (const [position, kindIndex] of pattern.entries()) {
+      const kind = kinds[kindIndex];
+      if (kind === undefined) continue;
+      const queue = queues.get(kind);
+      if (!queue?.length) continue;
+      let chosenIndex = 0;
+      let chosenPenalty = Number.POSITIVE_INFINITY;
+      for (let index = 0; index < queue.length; index += 1) {
+        const id = queue[index];
+        if (id === undefined) continue;
+        const penalty = levelPenalty(id, position, queues);
+        if (penalty < chosenPenalty) {
+          chosenIndex = index;
+          chosenPenalty = penalty;
+        }
+      }
+      const [chosen] = queue.splice(chosenIndex, 1);
+      if (chosen !== undefined) result.push(chosen);
+    }
+    return result;
+  };
+  const totalBandPenalty = (candidate: readonly string[]) => candidate.reduce((sum, id, position) => sum + bandPenalty(id, position), 0);
+  let ordered: string[] = assign(plan.kinds);
+  let orderedPenalty = totalBandPenalty(ordered);
+  for (const pattern of patterns.slice(1)) {
+    if (orderedPenalty === 0) break;
+    const candidate = assign(pattern);
+    const penalty = totalBandPenalty(candidate);
+    if (penalty < orderedPenalty) {
+      ordered = candidate;
+      orderedPenalty = penalty;
+    }
   }
 
   const kindById = new Map(ids.map((id) => [id, kindOf(id, byId, meta)]));
@@ -190,6 +268,19 @@ export function orderKindVariety(ids: readonly string[], questions: readonly Que
     return Number(firstKind !== undefined && countByKind.get(firstKind) === 1)
       + Number(lastKind !== undefined && countByKind.get(lastKind) === 1);
   };
+  const shapeOf = (candidate: readonly string[]): { maxRun: number; monotoneOpening: number } => {
+    let maxRun = 0;
+    let run = 0;
+    for (let index = 0; index < candidate.length; index += 1) {
+      const current = candidate[index];
+      const previous = candidate[index - 1];
+      run = index > 0 && current !== undefined && previous !== undefined && kindById.get(current) === kindById.get(previous) ? run + 1 : 1;
+      maxRun = Math.max(maxRun, run);
+    }
+    const opening = candidate.slice(0, OPENING).map((id) => kindById.get(id));
+    const monotoneOpening = Number(mixedKinds && opening.length === OPENING && opening.every((kind) => kind === opening[0]));
+    return { maxRun, monotoneOpening };
+  };
   while (true) {
     let bestOrder = [...ordered];
     let bestImprovement = 0;
@@ -197,6 +288,8 @@ export function orderKindVariety(ids: readonly string[], questions: readonly Que
     const currentPenalty = ordered.reduce((sum, id, position) => sum + bandPenalty(id, position), 0);
     const consider = (candidate: string[]) => {
       if (adjacentPairs(candidate) !== plan.pairs || loneEnds(candidate) !== plan.loneEnds) return;
+      const shape = shapeOf(candidate);
+      if (shape.maxRun > plan.maxRun || shape.monotoneOpening > plan.monotoneOpening) return;
       const candidatePenalty = candidate.reduce((sum, id, position) => sum + bandPenalty(id, position), 0);
       const improvement = currentPenalty - candidatePenalty;
       if (improvement > bestImprovement) {
@@ -313,22 +406,39 @@ export function dealTopicPlay(
   const firstPlayIndex = Math.max(0, playIndex);
   let firstCandidate: string[] = [];
   const orderedCandidates: string[][] = [];
+  // The variety pass fixes where each kind sits, so two rotations can still open on the same three questions. Without
+  // a final order of its own (Climb sorts by level on purpose), a play prefers an order whose first three differ from
+  // the play just before it, and keeps the first merely unseen order as its fallback.
+  const lastOpening = finalOrder ? undefined : history.at(-1)?.slice(0, 3);
+  let unseen: string[] | null = null;
   for (let attempt = 0; attempt < Math.max(1, played.length); attempt += 1) {
     const rotated = rotateOpening(played, firstPlayIndex + attempt);
     const varied = orderKindVariety(rotated, questions, meta);
     const ordered = finalOrder?.(varied) ?? varied;
     if (attempt === 0) firstCandidate = ordered;
-    if (!sameOrder(ordered)) return ordered;
+    if (!sameOrder(ordered)) {
+      if (!lastOpening || ordered.slice(0, 3).some((id, index) => id !== lastOpening[index])) return ordered;
+      unseen ??= ordered;
+    }
     orderedCandidates.push(ordered);
   }
+  if (unseen) return unseen;
 
-  if (finalOrder && playIndex < played.length) {
+  // A mixed round's variety pass can map two rotations onto one order (The big picture's six questions, with one
+  // estimate and one order among them, give five), so a play that still has an unused rotation tries tie variations
+  // of the orders it already built, reordered the same way, before it repeats one.
+  if (playIndex < played.length) {
+    const reorder = finalOrder ?? ((ids: readonly string[]) => orderKindVariety(ids, questions, meta));
+    // The variety pass is the costly reorder, so it gets a bounded number of tries. Climb's sort is cheap.
+    let budget = finalOrder ? Number.POSITIVE_INFINITY : 40;
     for (const candidate of orderedCandidates) {
       for (let left = 0; left < candidate.length; left += 1) {
         for (let right = left + 1; right < candidate.length; right += 1) {
+          if (budget <= 0) return firstCandidate;
+          budget -= 1;
           const swapped = [...candidate];
           [swapped[left], swapped[right]] = [swapped[right]!, swapped[left]!];
-          const ordered = finalOrder(swapped);
+          const ordered = reorder(swapped);
           if (!sameOrder(ordered)) return ordered;
         }
       }

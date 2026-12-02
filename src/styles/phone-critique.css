@@ -587,6 +587,26 @@
   margin: 0;
 }
 
+/* The reveal's own step buttons. They wear the control tokens (src/styles/phone.css), so each look dresses them and
+   their words keep their contrast on the look's fill. They were inline styles that every look had to fight. */
+.phone-live-shell .phone-reveal-continue,
+.phone-live-shell .phone-reveal-return {
+  min-height: var(--kit-touch);
+  padding-inline: var(--kit-space-12);
+  border: 1px solid var(--ctl-line);
+  border-radius: var(--kit-space-8);
+  background-color: var(--ctl-fill);
+  color: var(--ctl-ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.phone-live-shell .phone-reveal-return {
+  border-color: var(--bd-line);
+  background-color: transparent;
+  color: var(--bd-ink);
+}
+
 /* Compact live screens use deliberate, finite continuations. The controls are not smaller or clipped; each
    page carries one readable task and returns to the preceding one. */
 .phone-live-shell .phone-reveal-continue,

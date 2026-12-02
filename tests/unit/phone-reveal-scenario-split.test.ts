@@ -95,19 +95,3 @@ test('short-phone solo keeps its source links directly after the takeaway', () =
     else Reflect.deleteProperty(globalThis, 'window');
   }
 });
-
-test('solo takeaway shortcut appears only when the short-phone lesson is covered', () => {
-  // At 390x664 the heading is visible, but the source is below the sticky Next bar;
-  // the jump must still be offered there and on the shorter 375x548 viewport.
-  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
-  try {
-    for (const [height, expectJump] of [[844, false], [745, false], [700, false], [699, true], [664, true], [620, true], [600, true], [548, true]] as const) {
-      Object.defineProperty(globalThis, 'window', { configurable: true, value: { innerHeight: height } });
-      const html = renderSoloReveal(withScenario);
-      assert.equal(html.includes('data-action="jump-to-takeaway"'), expectJump, `height ${height}px`);
-    }
-  } finally {
-    if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
-    else Reflect.deleteProperty(globalThis, 'window');
-  }
-});

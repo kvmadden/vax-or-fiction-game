@@ -5,12 +5,15 @@ import { SOLO_GROUPS, type SoloTopic } from '../data/decks/topics';
 import { KIND_POINTS } from '../engine/points-table';
 import { soloRoundLength } from './solo-game';
 import { SoloTopicList } from './SoloTopicList';
+import { SoloSoundToggle } from './SoloSoundToggle';
 
 export interface SoloTopicsProps {
   topics: readonly SoloTopic[];
   loadingId: string | null;
   error: string | null;
   onOpen: (topic: SoloTopic) => void;
+  /** The first sign of a tap on a topic (finger down, hover, focus), so its round can start loading before the tap lands. */
+  onIntent?: (topic: SoloTopic) => void;
 }
 
 /** Each topic's round length, as the dealer deals it. Null until every topic has settled. A topic that fails to load
@@ -33,7 +36,7 @@ function useRoundLengths(topics: readonly SoloTopic[]): Record<string, number> |
  * Where solo play starts (VOF-44): what to play, how points work, and the way back. The room's instructions slide never
  * runs in solo, so the scoring rule lives here, once. The weights match score() in the engine.
  */
-export const SoloTopics: React.FC<SoloTopicsProps> = ({ topics, loadingId, error, onOpen }) => {
+export const SoloTopics: React.FC<SoloTopicsProps> = ({ topics, loadingId, error, onOpen, onIntent }) => {
   const counts = useRoundLengths(topics);
   const errorRef = useRef<HTMLParagraphElement>(null);
   // A topic can fail after a tap far down the list. Bring its existing error into the
@@ -41,7 +44,7 @@ export const SoloTopics: React.FC<SoloTopicsProps> = ({ topics, loadingId, error
   useEffect(() => {
     if (error) errorRef.current?.focus();
   }, [error]);
-  return <PhoneLayout className="phone-live-shell solo-shell" brandMark="stacked" backdrop={<PhoneBackdrop scrim="stage" />} showWakeLockIndicator={false} showFooter={false}>
+  return <PhoneLayout className="phone-live-shell solo-shell" brandMark="stacked" backdrop={<PhoneBackdrop scrim="stage" />} showWakeLockIndicator={false} showFooter={false} headerActions={<SoloSoundToggle />}>
     <section className="solo-topics" data-role="solo-topics" aria-labelledby="solo-topics-title">
       <header className="solo-topics__intro">
         <p className="solo-topics__kicker">Play on your own</p>
@@ -49,19 +52,21 @@ export const SoloTopics: React.FC<SoloTopicsProps> = ({ topics, loadingId, error
         <details className="solo-topics__scoring">
           <summary>How points work</summary>
           <div className="solo-topics__scoring-content">
-            <p className="solo-topics__how">Play the whole topic. Correct answers score by type. Streak bonuses: 3rd correct +50, every 5th +100. Wrong answers: 0.</p>
+            <p className="solo-topics__how">Correct answers earn points by type. 3 in a row: +50. Every 5 in a row: +100. Misses: 0.</p>
             <ul className="solo-topics__points" aria-label="How points work">
               {KIND_POINTS.map(({ label, points }) => <li key={label}><span>{label}</span><strong>{points}</strong></li>)}
             </ul>
           </div>
         </details>
       </header>
-      {error ? <div className="solo-topics__recovery">
+      {error ? <div className="solo-topics__error-wrap">
         <p ref={errorRef} tabIndex={-1} className="solo-topics__error" role="alert">{error}</p>
-        <button type="button" className="solo-topics__reload" onClick={() => window.location.reload()}>Reload the page</button>
+        <button type="button" className="solo-topics__retry" onClick={() => window.location.reload()}>
+          Try again
+        </button>
       </div> : null}
-      <SoloTopicList groups={SOLO_GROUPS} topics={topics} loadingId={loadingId} counts={counts} onOpen={onOpen} />
-      <a className="solo-topics__back" href="/">Back to the start</a>
+      <SoloTopicList groups={SOLO_GROUPS} topics={topics} loadingId={loadingId} counts={counts} onOpen={onOpen} onIntent={onIntent} />
+      <a className="solo-topics__back" href="/">Home</a>
     </section>
   </PhoneLayout>;
 };

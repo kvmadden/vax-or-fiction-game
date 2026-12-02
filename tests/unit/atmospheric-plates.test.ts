@@ -21,8 +21,8 @@ import { presentationBundle } from './css-declarations';
 
 // Today's look is lights and scrim only, and the stock plates stay gone (VOF-93 keeps both). The only pictures the
 // stage can show are the six look pictures under public/look-art, which arrive through a look and nowhere else. The
-// soft topic pattern (VOF-94) is not a picture: its fourteen engraved tiles under public/pattern-art are masks that
-// tests/unit/topic-pattern-families.test.ts holds to one per family.
+// soft topic pattern (VOF-94) is not a picture: its engraved tiles under public/pattern-art are masks that
+// tests/unit/topic-pattern-families.test.ts holds to the tiles each family lists.
 
 const repoRoot = resolve(import.meta.dirname, "../..");
 const stagePlates = resolve(repoRoot, "public/assets/plates");

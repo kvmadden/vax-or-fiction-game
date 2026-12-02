@@ -8,12 +8,23 @@ function toCount(value: unknown): number {
   return 0;
 }
 
-export const QUESTION_KINDS: readonly QuestionKind[] = Object.freeze(["binary", "myth-among-three", "estimate", "order", "which-patient"]);
+export const QUESTION_KINDS: readonly QuestionKind[] = Object.freeze(["binary", "myth-among-three", "estimate", "order", "which-patient", "sort", "match", "spot", "due", "craft"]);
+/** Kinds only solo plays (src/phone/formats). The hosted stage and the room relay never see them. */
+export const SOLO_ONLY_KINDS: readonly QuestionKind[] = Object.freeze(["sort", "match", "spot", "due", "craft"]);
 export const VERDICT_KINDS: readonly string[] = Object.freeze(["binary", "myth-among-three", "which-patient"]);
 export const OPTION_LETTERS = "abcdef";
 export const MAX_OPTIONS = 6;
 export const MIN_ORDER_STEPS = 3;
 export const MAX_ORDER_STEPS = 6;
+export const MIN_SORT_ITEMS = 4;
+export const MAX_SORT_ITEMS = 6;
+export const MIN_MATCH_PAIRS = 3;
+export const MAX_MATCH_PAIRS = 4;
+export const MIN_SPOT_LINES = 4;
+export const MAX_SPOT_LINES = 6;
+export const MIN_DUE_PATIENTS = 3;
+export const MAX_DUE_PATIENTS = 4;
+export const CRAFT_RESPONSES = 3;
 export const CHOICE_TOKEN_PATTERN = /^(?:true|false|[a-f]|[a-f](?:-[a-f]){2,5})$/;
 
 export const KIND_LABELS: Record<QuestionKind, string> = Object.freeze({
@@ -22,7 +33,25 @@ export const KIND_LABELS: Record<QuestionKind, string> = Object.freeze({
   estimate: "Estimate the number",
   order: "Order the steps",
   "which-patient": "Which patient",
+  sort: "Sort it",
+  match: "Match it",
+  spot: "Spot the mistake",
+  due: "Who's due?",
+  craft: "Build the answer",
 });
+
+/**
+ * What a question plays as in solo: its kind, or the solo presentation it carries (a swipe is a binary, a slide an
+ * estimate). The solo format mix and the dealer's no-repeats rule count these, so a swipe and a plain true or false
+ * are two formats to a player even though they score the same.
+ */
+export function questionFormat(question?: Partial<Question> | null): string {
+  const kind = questionKind(question);
+  if (kind === "binary" && question?.format === "swipe") return "swipe";
+  if (kind === "estimate" && question?.format === "slide") return "slide";
+  if (kind === "estimate" && question?.format === "meter") return "meter";
+  return kind;
+}
 
 /**
  * A run slide is a question when it carries a question identity: a binary `answer` (legacy runs) or an explicit
@@ -145,7 +174,15 @@ export function questionHeadline(question?: Partial<Question> | null): string {
 }
 
 export function kindEyebrow(question?: Partial<Question> | null): string {
-  switch (questionKind(question)) {
+  switch (questionFormat(question)) {
+    case "swipe": return "SWIPE IT";
+    case "slide": return "SLIDE IT";
+    case "sort": return "SORT IT";
+    case "match": return "MATCH IT";
+    case "meter": return "MYTH METER";
+    case "spot": return "SPOT THE MISTAKE";
+    case "due": return "WHO'S DUE?";
+    case "craft": return "BUILD THE ANSWER";
     case "myth-among-three": return "PICK THE MYTH";
     case "estimate": return "YOUR ESTIMATE";
     case "order": return "PUT IN ORDER";
@@ -161,6 +198,11 @@ export function stageKindKicker(question?: Partial<Question> | null): string {
     case "estimate": return "Estimate";
     case "order": return "Put in order";
     case "which-patient": return asksForReply(question) ? "Which reply is better" : "Patient scenario";
+    case "sort": return "Sort it";
+    case "match": return "Match it";
+    case "spot": return "Spot the mistake";
+    case "due": return "Who's due?";
+    case "craft": return "Build the answer";
     default: return "Make your call";
   }
 }
@@ -195,6 +237,21 @@ export function kindOptions(question?: Partial<Question> | null): KindOption[] |
       text: String(text)
     }));
   }
+  if (kind === "spot") {
+    // Only a pharmacist line can be the mistake, so only those lines are choices. A line keeps its own letter.
+    return (question?.spot?.lines ?? []).flatMap((line, index) => (line.who === "pharmacist" ? [{
+      token: letterFor(index)!,
+      label: letterFor(index)!.toUpperCase(),
+      text: String(line.text),
+    }] : []));
+  }
+  if (kind === "craft") {
+    return (question?.craft?.responses ?? []).map((response, index) => ({
+      token: letterFor(index)!,
+      label: letterFor(index)!.toUpperCase(),
+      text: String(response.text),
+    }));
+  }
   if (kind === "estimate") {
     return (question?.estimate?.ranges ?? []).map((range, index) => ({
       token: letterFor(index)!,
@@ -209,6 +266,32 @@ export function kindOptions(question?: Partial<Question> | null): KindOption[] |
 
 function orderLetters(question?: Partial<Question> | null): string[] {
   return (question?.steps ?? []).map((_, index) => letterFor(index)!);
+}
+
+/** Sort's choice token: one letter per item, in authored order, "a" for the first bucket and "b" for the second. */
+export function sortToken(buckets: readonly (0 | 1 | number)[]): string {
+  return buckets.map((bucket) => (bucket === 1 ? "b" : "a")).join("-");
+}
+
+/** Match's choice token: for each left item in authored order, the letter of the right item it was paired with. */
+export function matchToken(rightIndexes: readonly number[]): string {
+  return rightIndexes.map((index) => letterFor(index) ?? "?").join("-");
+}
+
+/** Who's due token: one letter per patient card, in authored order, "a" for due today and "b" for not due. */
+export function dueToken(due: readonly boolean[]): string {
+  return due.map((value) => (value ? "a" : "b")).join("-");
+}
+
+/** For a sort, match or due token, each item's own part, or null when the token does not fit the question. */
+export function tokenParts(question: Partial<Question> | null | undefined, token: string | null | undefined): string[] | null {
+  if (typeof token !== "string") return null;
+  const kind = questionKind(question);
+  const size = kind === "sort" ? (question?.sort?.items ?? []).length
+    : kind === "match" ? (question?.pairs ?? []).length
+      : kind === "due" ? (question?.due?.patients ?? []).length : 0;
+  const parts = token.split("-");
+  return size > 0 && parts.length === size ? parts : null;
 }
 
 export function orderToken(letters?: string[] | null): string | null {
@@ -229,6 +312,11 @@ export function rightToken(question?: Partial<Question> | null): string {
   if (kind === "myth-among-three") return letterFor(Number(question?.mythIndex)) ?? "a";
   if (kind === "which-patient") return letterFor(Number(question?.bestIndex)) ?? "a";
   if (kind === "order") return orderToken(orderLetters(question)) ?? "";
+  if (kind === "sort") return sortToken((question?.sort?.items ?? []).map((item) => item.bucket));
+  if (kind === "match") return matchToken((question?.pairs ?? []).map((_, index) => index));
+  if (kind === "due") return dueToken((question?.due?.patients ?? []).map((patient) => patient.due));
+  if (kind === "spot") return letterFor(Number(question?.spot?.mistakeIndex)) ?? "a";
+  if (kind === "craft") return letterFor(Number(question?.craft?.bestIndex)) ?? "a";
   if (kind === "estimate") {
     const options = kindOptions(question) || [];
     const value = Number(question?.estimate?.value);
@@ -246,6 +334,15 @@ export function validChoice(question?: Partial<Question> | null, token?: any): b
     const parts = token.split("-");
     if (parts.length !== letters.length) return false;
     return new Set(parts).size === letters.length && parts.every((letter) => letters.includes(letter));
+  }
+  if (kind === "sort" || kind === "due") {
+    const parts = tokenParts(question, token);
+    return Boolean(parts && parts.every((part) => part === "a" || part === "b"));
+  }
+  if (kind === "match") {
+    const parts = tokenParts(question, token);
+    const letters = (question?.pairs ?? []).map((_, index) => letterFor(index)!);
+    return Boolean(parts && new Set(parts).size === letters.length && parts.every((letter) => letters.includes(letter)));
   }
   const options = kindOptions(question) ?? [];
   return options.some((option) => option.token === token);
@@ -269,6 +366,9 @@ export function choiceLabel(question?: Partial<Question> | null, token?: any): s
   const kind = questionKind(question);
   if (kind === "binary") return token === "false" ? "FALSE" : "TRUE";
   if (kind === "order") return String(token ?? "").split("-").map((letter) => letter.toUpperCase()).join(" → ");
+  if (kind === "sort") return isRightChoice(question, token) ? "ALL SORTED" : "YOUR SORT";
+  if (kind === "match") return isRightChoice(question, token) ? "ALL MATCHED" : "YOUR PAIRS";
+  if (kind === "due") return isRightChoice(question, token) ? "ALL CALLED" : "YOUR CALLS";
   const option = (kindOptions(question) ?? []).find((candidate) => candidate.token === token);
   return option ? option.label : String(token ?? "").toUpperCase();
 }
@@ -280,6 +380,11 @@ export function answerLine(question?: Partial<Question> | null): string {
   if (kind === "which-patient") return `${asksForReply(question) ? "BETTER" : "BEST"} · ${rightToken(question).toUpperCase()}`;
   if (kind === "estimate") return estimateTruthLabel(question);
   if (kind === "order") return "THE ORDER";
+  if (kind === "sort") return "THE SORT";
+  if (kind === "match") return "THE PAIRS";
+  if (kind === "spot") return "THE MISTAKE";
+  if (kind === "due") return "WHO'S DUE";
+  if (kind === "craft") return "BEST REPLY";
   return "TRUE";
 }
 
@@ -289,6 +394,14 @@ export function answerDetail(question?: Partial<Question> | null): string {
   if (kind === "which-patient") return String((question as unknown as { choices: string[] })?.choices?.[Number(question?.bestIndex)] ?? "");
   if (kind === "order") return (question?.steps ?? []).map((step, index) => `${index + 1}. ${step}`).join(" · ");
   if (kind === "estimate") return "";
+  if (kind === "sort") {
+    const config = question?.sort;
+    return config ? config.buckets.map((label, bucket) => `${label}: ${config.items.filter((item) => item.bucket === bucket).map((item) => item.text).join(", ")}`).join(" · ") : "";
+  }
+  if (kind === "match") return (question?.pairs ?? []).map((pair) => `${pair.left} = ${pair.right}`).join(" · ");
+  if (kind === "spot") return String(question?.spot?.correction ?? "");
+  if (kind === "due") return (question?.due?.patients ?? []).map((patient) => `${patient.name}: ${patient.due ? "due" : "not due"}`).join(" · ");
+  if (kind === "craft") return String(question?.craft?.responses?.[Number(question?.craft?.bestIndex)]?.text ?? "");
   return "";
 }
 
@@ -495,6 +608,52 @@ export function validateKindFields(question?: Partial<Question> | null, kind: Qu
       throw new Error(`${id} steps must be three to six non-empty strings <= 90 characters`);
     }
     if (new Set(q.steps).size !== q.steps.length) throw new Error(`${id} steps must be distinct`);
+  } else if (kind === "sort") {
+    const config = q.sort;
+    if (!config || !Array.isArray(config.buckets) || config.buckets.length !== 2 || config.buckets.some((label) => !nonEmptyString(label, 16))) {
+      throw new Error(`${id} sort.buckets must be two labels <= 16 characters`);
+    }
+    if (!Array.isArray(config.items) || config.items.length < MIN_SORT_ITEMS || config.items.length > MAX_SORT_ITEMS
+      || config.items.some((item) => !item || !nonEmptyString(item.text, 60) || (item.bucket !== 0 && item.bucket !== 1))) {
+      throw new Error(`${id} sort.items must be ${MIN_SORT_ITEMS} to ${MAX_SORT_ITEMS} items <= 60 characters, each in bucket 0 or 1`);
+    }
+    if (new Set(config.items.map((item) => item.text)).size !== config.items.length) throw new Error(`${id} sort items must be distinct`);
+    if (!config.items.some((item) => item.bucket === 0) || !config.items.some((item) => item.bucket === 1)) {
+      throw new Error(`${id} sort needs at least one item in each bucket`);
+    }
+  } else if (kind === "match") {
+    const pairs = q.pairs;
+    if (!Array.isArray(pairs) || pairs.length < MIN_MATCH_PAIRS || pairs.length > MAX_MATCH_PAIRS
+      || pairs.some((pair) => !pair || !nonEmptyString(pair.left, 48) || !nonEmptyString(pair.right, 32))) {
+      throw new Error(`${id} pairs must be ${MIN_MATCH_PAIRS} or ${MAX_MATCH_PAIRS} pairs (left <= 48, right <= 32 characters)`);
+    }
+    if (new Set(pairs.map((pair) => pair.left)).size !== pairs.length || new Set(pairs.map((pair) => pair.right)).size !== pairs.length) {
+      throw new Error(`${id} pairs must be distinct on both sides`);
+    }
+  } else if (kind === "spot") {
+    const config = q.spot;
+    if (!config || !Array.isArray(config.lines) || config.lines.length < MIN_SPOT_LINES || config.lines.length > MAX_SPOT_LINES
+      || config.lines.some((line) => !line || (line.who !== "pharmacist" && line.who !== "patient") || !nonEmptyString(line.text, 90))) {
+      throw new Error(`${id} spot.lines must be ${MIN_SPOT_LINES} to ${MAX_SPOT_LINES} lines <= 90 characters, each by the pharmacist or the patient`);
+    }
+    if (config.lines[Number(config.mistakeIndex)]?.who !== "pharmacist") throw new Error(`${id} spot.mistakeIndex must point at a pharmacist line`);
+    if (config.lines.filter((line) => line.who === "pharmacist").length < 2) throw new Error(`${id} spot needs at least two pharmacist lines to choose from`);
+    if (!nonEmptyString(config.correction, 120)) throw new Error(`${id} spot.correction must be a line <= 120 characters`);
+  } else if (kind === "due") {
+    const config = q.due;
+    if (!config || !nonEmptyString(config.vaccine, 24) || !Array.isArray(config.patients)
+      || config.patients.length < MIN_DUE_PATIENTS || config.patients.length > MAX_DUE_PATIENTS
+      || config.patients.some((patient) => !patient || !nonEmptyString(patient.name, 16) || !nonEmptyString(patient.detail, 72)
+        || typeof patient.due !== "boolean" || !nonEmptyString(patient.reason, 90))) {
+      throw new Error(`${id} due needs a vaccine and ${MIN_DUE_PATIENTS} or ${MAX_DUE_PATIENTS} patients (name <= 16, detail <= 72, reason <= 90 characters)`);
+    }
+  } else if (kind === "craft") {
+    const config = q.craft;
+    if (!config || !nonEmptyString(config.patientLine, 90) || !Array.isArray(config.responses) || config.responses.length !== CRAFT_RESPONSES
+      || config.responses.some((response) => !response || !nonEmptyString(response.text, 110) || !nonEmptyString(response.why, 100))) {
+      throw new Error(`${id} craft needs a patient line <= 90 and ${CRAFT_RESPONSES} replies (text <= 110, why <= 100 characters)`);
+    }
+    if (!Number.isInteger(config.bestIndex) || config.bestIndex < 0 || config.bestIndex >= CRAFT_RESPONSES) throw new Error(`${id} craft.bestIndex is out of range`);
   } else if (kind === "which-patient") {
     if (!nonEmptyString(q.scenario, 160)) throw new Error(`${id} scenario is required for which-patient (<= 160 characters)`);
     if (!Array.isArray(q.choices) || q.choices.length < 2 || q.choices.length > 4

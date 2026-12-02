@@ -114,7 +114,8 @@ await withServer(undefined, async (base) => {
   const res = await fetch(`${base}/this-page-does-not-exist`);
   const body = await res.text();
   assert.match(body, /<h1[^>]*>That page is the myth\.<\/h1>/, '404 body must be the branded static page');
-  assert.ok(body.includes('href="/"'), '404 must link back to the game');
+  assert.match(body, /<a class="site-404-primary" href="\/">Home<\/a>/, '404 must have a Home action leading to /');
+  assert.doesNotMatch(body, /Back to the game/, '404 must keep concise navigation wording');
   assert.ok(!body.includes('DJ KMad'), '404 must never name another site (VOF-45 fix pass)');
   const visibleText = body.replace(/<style>[\s\S]*?<\/style>/, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/gi, ' ');
   assert.ok(!visibleText.includes('—'), '404 visible copy must carry no em-dash (VOF-43)');

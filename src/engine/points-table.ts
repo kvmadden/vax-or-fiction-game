@@ -13,8 +13,8 @@ export interface PointsRow {
 /** A right answer's points by kind. Estimate and myth share one row because they score the same. */
 export const KIND_POINTS: readonly PointsRow[] = [
   { label: 'True or false', points: 100 },
-  { label: 'Estimate or myth', points: 150 },
-  { label: 'Which patient', points: 200 },
+  { label: 'Estimate, myth or best reply', points: 150 },
+  { label: 'Which patient, sort, match, spot or who’s due', points: 200 },
   { label: 'Put in order', points: 250 },
 ];
 

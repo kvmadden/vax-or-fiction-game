@@ -1,0 +1,797 @@
+/* Facilitator debrief (frontline readiness, 2026-11-13). The show's own stage: deep navy, the two spotlight cones,
+   gold mono kickers, Plex type. Tokens only. Imported by the live overlay and the /debrief sample page, so it ships
+   in their lazy chunks and never in the game's entry bundle. Desktop gets a two-column card (the evidence, then the
+   line to say), phones stack it. Text always wraps, never truncates. */
+
+.debrief {
+  --debrief-right: var(--color-gold);
+  --debrief-missed: var(--color-accent-coral);
+  --debrief-card-fill: color-mix(in srgb, var(--color-panel-navy) 78%, transparent);
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-stage-deep);
+  color: var(--color-ink);
+  font-family: var(--kit-font-sans);
+  isolation: isolate;
+}
+
+.debrief,
+.debrief *,
+.debrief *::before,
+.debrief *::after {
+  box-sizing: border-box;
+}
+
+.debrief .stage-cones {
+  z-index: -1;
+}
+
+.debrief-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kit-space-12) var(--kit-space-16);
+  width: min(100%, 1240px);
+  margin: 0 auto;
+  padding: var(--kit-space-24) var(--kit-space-24) 0;
+}
+
+.debrief-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kit-space-8) var(--kit-space-12);
+  margin-inline-end: auto;
+}
+
+.debrief-kicker,
+.debrief-sample-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: var(--kit-space-4) var(--kit-space-12);
+  border-radius: var(--kit-radius-full);
+  font-family: var(--kit-font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.debrief-kicker {
+  border: 1px solid var(--color-film-border);
+  background: var(--color-glass);
+  color: var(--color-gold);
+}
+
+/* The sample label is plain sentence case, set apart in the show's warm orange so nobody reads it as a real room. */
+.debrief-sample-pill {
+  border: 1px solid color-mix(in srgb, var(--color-fiction) 60%, transparent);
+  background: color-mix(in srgb, var(--color-fiction) 16%, transparent);
+  color: var(--color-ink);
+  font-family: var(--kit-font-sans);
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.debrief-back {
+  min-height: var(--kit-touch);
+  padding: var(--kit-space-8) var(--kit-space-16);
+  border: 1px solid var(--color-film-border);
+  border-radius: var(--kit-radius-full);
+  background: var(--color-glass);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.debrief-back:hover,
+.debrief-back:focus-visible {
+  border-color: var(--color-gold);
+}
+
+.debrief-main {
+  width: min(100%, 1240px);
+  margin: 0 auto;
+  padding: var(--kit-space-32) var(--kit-space-24) var(--kit-space-48);
+  flex: 1;
+}
+
+.debrief-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 420px);
+  gap: var(--kit-space-32);
+  align-items: end;
+}
+
+.debrief-glance {
+  display: grid;
+  gap: var(--kit-space-8);
+  margin: 0;
+}
+
+.debrief-glance-chart {
+  display: flex;
+  align-items: stretch;
+  gap: var(--kit-space-8);
+  height: 120px;
+  padding: var(--kit-space-12) var(--kit-space-16) 0;
+  border: 1px solid var(--color-film-border);
+  border-radius: var(--kit-radius-16);
+  background: var(--color-glass);
+}
+
+.debrief-glance-col {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.debrief-glance-bar {
+  display: block;
+  border-radius: var(--kit-radius-4) var(--kit-radius-4) 0 0;
+  background: var(--debrief-right);
+  opacity: 0.8;
+}
+
+.debrief-glance-col[data-missed="true"] .debrief-glance-bar {
+  background: var(--debrief-missed);
+  opacity: 1;
+}
+
+.debrief-glance-rank {
+  display: block;
+  min-height: 24px;
+  padding-top: var(--kit-space-4);
+  color: var(--color-ink);
+  font-family: var(--kit-font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.debrief-glance figcaption {
+  color: var(--color-ink-dim);
+  font-size: 14px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.debrief-hero h1 {
+  margin: 0;
+  max-width: 22ch;
+  font-size: clamp(32px, 4.4vw, 56px);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.debrief-meta {
+  margin: var(--kit-space-12) 0 0;
+  text-wrap: pretty;
+  color: var(--color-ink-muted);
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.debrief-list {
+  display: grid;
+  gap: var(--kit-space-24);
+  margin: var(--kit-space-32) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.debrief-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  border: 1px solid var(--color-film-border);
+  border-radius: var(--kit-radius-card);
+  background: var(--debrief-card-fill);
+  box-shadow: 0 24px 64px var(--color-shadow);
+  overflow: hidden;
+}
+
+.debrief-card[data-has-reply="false"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.debrief-card-main {
+  display: grid;
+  gap: var(--kit-space-16);
+  align-content: start;
+  padding: var(--kit-space-24) var(--kit-space-32) var(--kit-space-24) var(--kit-space-24);
+}
+
+.debrief-claim {
+  display: flex;
+  gap: var(--kit-space-16);
+  align-items: flex-start;
+  margin: 0;
+  font-size: clamp(20px, 2vw, 26px);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.debrief-rank {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--kit-radius-full);
+  background: var(--color-gold);
+  color: var(--color-stage-deep);
+  font-family: var(--kit-font-mono);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Balance intact clinical wording rather than leaving a lone word on narrow phone lines. */
+.debrief-claim-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.debrief-split {
+  display: grid;
+  gap: var(--kit-space-8);
+}
+
+.debrief-split-figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--kit-space-4) var(--kit-space-12);
+  margin: 0;
+}
+
+.debrief-split-figure strong {
+  color: var(--color-gold);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.debrief-split-figure span {
+  color: var(--color-ink-muted);
+  font-size: 16px;
+}
+
+.debrief-bar {
+  display: flex;
+  gap: var(--kit-space-4);
+  height: 16px;
+}
+
+.debrief-bar-segment {
+  flex-basis: 0;
+  min-width: var(--kit-space-8);
+  border-radius: var(--kit-radius-full);
+  background: var(--debrief-missed);
+}
+
+.debrief-bar-segment[data-right="true"] {
+  background: var(--debrief-right);
+}
+
+.debrief-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kit-space-4) var(--kit-space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-ink-muted);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.debrief-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kit-space-8);
+}
+
+.debrief-legend em {
+  color: var(--color-gold);
+  font-style: normal;
+  font-weight: 600;
+}
+
+.debrief-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--kit-radius-full);
+  background: var(--debrief-missed);
+}
+
+.debrief-legend li[data-right="true"] .debrief-legend-dot {
+  background: var(--debrief-right);
+}
+
+.debrief-answer {
+  display: flex;
+  gap: var(--kit-space-12);
+  align-items: flex-start;
+}
+
+.debrief-answer p {
+  margin: 0;
+  min-width: 0;
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.debrief-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: var(--kit-space-4) var(--kit-space-12);
+  border-radius: var(--kit-radius-full);
+  border: 1px solid var(--color-film-border);
+  color: var(--color-gold);
+  font-family: var(--kit-font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* TRUE and FALSE wear the wordmark's own colors: VAX teal and FICTION orange. */
+.debrief-chip[data-tone="true"] {
+  border-color: color-mix(in srgb, var(--color-vax) 70%, transparent);
+  background: color-mix(in srgb, var(--color-vax) 18%, transparent);
+  color: var(--color-ink);
+}
+
+.debrief-chip[data-tone="false"] {
+  border-color: color-mix(in srgb, var(--color-fiction) 70%, transparent);
+  background: color-mix(in srgb, var(--color-fiction) 18%, transparent);
+  color: var(--color-ink);
+}
+
+/* Every debrief citation is its own readable, 44px-high target, even when its title wraps.
+   The label and source may stack on a narrow phone without overlapping. */
+.debrief-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kit-space-4) var(--kit-space-8);
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.debrief-source-label {
+  color: var(--color-ink);
+  font-family: var(--kit-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.75;
+}
+
+.debrief-source a,
+.debrief-source cite,
+.debrief-backed a,
+.debrief-sheet-note a {
+  color: var(--color-ink);
+  font-style: normal;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--color-gold) 60%, transparent);
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+/* Reserve actual touch height in document flow, not invisible padding over nearby prose. */
+.debrief-source a,
+.debrief-backed a,
+.debrief-sheet-note a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--kit-touch);
+  padding: var(--kit-space-8);
+  vertical-align: middle;
+}
+
+/* Longer source titles should wrap gracefully instead of stranding a last word. */
+.debrief-source a {
+  text-wrap: pretty;
+}
+
+.debrief-source a:hover,
+.debrief-backed a:hover,
+.debrief-sheet-note a:hover {
+  color: var(--color-gold-light);
+}
+
+.debrief-source a:focus-visible,
+.debrief-backed a:focus-visible,
+.debrief-sheet-note a:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+.debrief-practice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kit-space-12);
+  padding: var(--kit-space-24);
+  border-inline-start: 1px solid var(--color-film-border);
+  background: color-mix(in srgb, var(--color-stage-deep) 55%, transparent);
+}
+
+.debrief-practice-kicker {
+  color: var(--color-gold);
+  font-family: var(--kit-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.debrief-practice-line {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.debrief-practice-none,
+.debrief-sheet-from {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.debrief-sheet-from {
+  margin-top: var(--kit-space-8);
+  color: var(--color-ink-muted);
+  font-size: 14px;
+}
+
+.debrief-practice-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--kit-space-8);
+  min-height: 48px;
+  margin-top: var(--kit-space-4);
+  padding: var(--kit-space-12) var(--kit-space-24);
+  border: 2px solid var(--color-gold);
+  border-radius: var(--kit-radius-full);
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 180ms ease;
+}
+
+.debrief-practice-button:hover {
+  background: color-mix(in srgb, var(--color-gold) 16%, transparent);
+}
+
+.debrief-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--kit-space-8);
+  min-height: 48px;
+  margin-top: var(--kit-space-4);
+  padding: var(--kit-space-12) var(--kit-space-24);
+  border: 0;
+  border-radius: var(--kit-radius-full);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-gold) 82%, var(--color-light)), var(--color-gold));
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-gold) 28%, transparent);
+  color: var(--color-stage-deep);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.debrief-play:hover {
+  filter: brightness(1.06);
+}
+
+.debrief-practice-button:focus-visible,
+.debrief-play:focus-visible,
+.debrief-icon-button:focus-visible,
+.debrief-back:focus-visible {
+  outline: 2px solid var(--color-accent-teal);
+  outline-offset: 2px;
+}
+
+/* Keep the privacy note readable on narrow phones without changing its wording. */
+.debrief-privacy {
+  margin: var(--kit-space-32) 0 0;
+  color: var(--color-ink-muted);
+  font-size: 14px;
+  text-wrap: pretty;
+}
+
+/* The practice sheet: one exchange from the patient's file, its claim and source, and one way into the full game. */
+.debrief-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: var(--kit-space-24);
+  background: color-mix(in srgb, var(--color-void) 78%, transparent);
+  overflow-y: auto;
+}
+
+.debrief-sheet {
+  display: grid;
+  gap: var(--kit-space-16);
+  width: min(100%, 600px);
+  padding: var(--kit-space-24);
+  border: 1px solid var(--color-film-border);
+  border-radius: var(--kit-radius-card);
+  background: var(--color-panel-navy);
+  box-shadow: 0 32px 80px var(--color-shadow-deep);
+}
+
+.debrief-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--kit-space-16);
+}
+
+.debrief-sheet-head h2 {
+  margin: var(--kit-space-12) 0 0;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.debrief-icon-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--kit-touch);
+  height: var(--kit-touch);
+  border: 1px solid var(--color-film-border);
+  border-radius: var(--kit-radius-full);
+  background: var(--color-glass);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.debrief-convo {
+  display: grid;
+  gap: var(--kit-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.debrief-convo li {
+  display: grid;
+  gap: var(--kit-space-4);
+  max-width: 88%;
+  padding: var(--kit-space-12) var(--kit-space-16);
+  border-radius: var(--kit-radius-16);
+  background: var(--color-film);
+  border: 1px solid var(--color-film-border);
+}
+
+.debrief-convo li[data-who="you"] {
+  justify-self: end;
+  border-color: color-mix(in srgb, var(--color-gold) 70%, transparent);
+  background: color-mix(in srgb, var(--color-gold) 14%, transparent);
+}
+
+.debrief-convo span {
+  color: var(--color-ink-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.debrief-convo li[data-who="you"] span {
+  color: var(--color-gold);
+}
+
+.debrief-convo p {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.debrief-convo li[data-who="you"] p {
+  font-weight: 600;
+}
+
+.debrief-backed {
+  display: grid;
+  gap: var(--kit-space-8);
+  padding-top: var(--kit-space-16);
+  border-top: 1px solid var(--color-film-border);
+}
+
+.debrief-backed-label {
+  color: var(--color-ink-dim);
+  font-family: var(--kit-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.debrief-backed p {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.debrief-play {
+  justify-self: start;
+  margin-top: var(--kit-space-4);
+}
+
+.debrief-sheet-note {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* The live overlay sits over the stage, outside its scaling, and scrolls on its own. It covers the facilitator HUD
+   (hud.css, z-index 30 and 40) too: the debrief carries its own way back to the recap. */
+.debrief-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The sample page's quiet header mark and footer. */
+.debrief-brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--kit-touch);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.debrief-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--kit-space-12) var(--kit-space-24);
+  padding: var(--kit-space-24) var(--kit-space-24) var(--kit-space-48);
+  border-top: 1px solid var(--color-film-border);
+  color: var(--color-ink-dim);
+  font-size: 14px;
+  text-align: center;
+}
+
+.debrief-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--kit-touch);
+  padding-inline: var(--kit-space-8);
+  color: var(--color-ink-muted);
+}
+
+@media (max-width: 1100px) {
+  .debrief-card {
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
+  }
+}
+
+@media (max-width: 860px) {
+  .debrief-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--kit-space-24);
+  }
+
+  .debrief-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .debrief-practice {
+    border-inline-start: 0;
+    border-top: 1px solid var(--color-film-border);
+  }
+
+  .debrief-practice-button {
+    align-self: stretch;
+  }
+}
+
+@media (max-width: 480px) {
+  .debrief-top {
+    padding: var(--kit-space-16) var(--kit-space-16) 0;
+  }
+
+  .debrief-main {
+    padding: var(--kit-space-24) var(--kit-space-16) var(--kit-space-32);
+  }
+
+  .debrief-card-main,
+  .debrief-practice {
+    padding: var(--kit-space-16);
+  }
+
+  .debrief-claim {
+    gap: var(--kit-space-12);
+  }
+
+  .debrief-rank {
+    width: 32px;
+    height: 32px;
+    font-size: 16px;
+  }
+
+  .debrief-split-figure strong {
+    font-size: 32px;
+  }
+
+  .debrief-answer {
+    flex-direction: column;
+    gap: var(--kit-space-8);
+  }
+
+  .debrief-sheet-backdrop {
+    padding: var(--kit-space-12) 0 0;
+    align-items: end;
+  }
+
+  .debrief-sheet {
+    max-height: calc(100dvh - var(--kit-space-12));
+    overflow-y: auto;
+    padding: var(--kit-space-16) var(--kit-space-16) var(--kit-space-24);
+    border-bottom: 0;
+    border-radius: var(--kit-radius-card) var(--kit-radius-card) 0 0;
+  }
+
+  .debrief-glance-chart {
+    height: 64px;
+    padding: var(--kit-space-8) var(--kit-space-12) 0;
+    gap: var(--kit-space-4);
+  }
+
+  .debrief-glance-rank {
+    min-height: 20px;
+    padding-top: 0;
+    font-size: 12px;
+  }
+
+  .debrief-convo li {
+    max-width: 100%;
+  }
+}
+
+/* Cards contain sources and clinical context. Render them fully opaque immediately:
+   viewport-throttled entrance animations could leave offscreen claims faded or absent
+   in full-page captures and while a facilitator scrolls the debrief. */

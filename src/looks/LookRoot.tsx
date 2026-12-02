@@ -32,11 +32,18 @@ function loadLookStyles(): Promise<void> {
   return stylesRequest;
 }
 
+/** Starts loading the drawn looks' stylesheets ahead of a pick, so a pick made a moment later switches in one step. */
+export function preloadLookStyles(): void {
+  if (stylesLoaded) return;
+  loadLookStyles().catch(() => undefined);
+}
+
 /**
  * Puts one look in force for everything under it. It marks the root with `data-look`, which every look stylesheet
  * scopes itself by, and hands the same look to the components that draw the set, the reveal art and the picture
  * slots. Today puts no mark on the root at all, so a page in Today is exactly what it was. A page that mounts no
- * root, such as solo play and the site pages, reads Today and carries no art. `patterns` says whether topic patterns
+ * root reads Today and carries no art (DeviceLookRoot puts this device's own pick on the landing screen, solo play and
+ * the site pages). `patterns` says whether topic patterns
  * draw behind the questions (on unless the page says otherwise), and it follows the look's own page: the host's switch
  * on the big screen, and the flag or the room on a phone.
  *

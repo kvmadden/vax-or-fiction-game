@@ -16,11 +16,12 @@ import { phoneAudienceWait } from './phone-wait';
 import { leaderboardRowKey } from './leaderboard-row-key';
 import { discussionPaused } from './phone-discussion-paused';
 import { HOST_DOWN_STAY, RECONNECT_IN_FIVE, ROOM_OFFLINE } from './phone-live-copy';
-import { lookFlag, resolvePhoneLook } from '../looks/look';
+import { lookFlag, readRememberedLook, resolvePhoneLook } from '../looks/look';
 import { patternFlag, resolvePhonePatterns } from '../looks/patterns/pattern-setting';
 import { readRoomLook } from '../network/room-look';
 import { LookRoot } from '../looks/LookRoot';
 import { usePublishPhoneTopic } from '../looks/patterns/phone-topic';
+import { SoloFit } from '../solo/SoloFit';
 
 export interface PhoneSuiteProps { roomId: string; initialDeviceId?: string | null; }
 /** What the phone screens need from a game: the relay link here, or solo's in-page game (src/solo/SoloSuite.tsx). */
@@ -178,7 +179,7 @@ export const PhoneScreens: React.FC<PhoneScreensProps> = ({ link, roomId, device
     framed = !solo && presentation === 'result' && Boolean(roomState.reveal) && roomState.questionData?.kind !== 'order';
     content = framed && roomState.reveal
       ? <RevealStamp reveal={roomState.reveal} question={roomState.questionData} attendee={attendeeState} onReaction={sendReaction} />
-      : <PhoneReveal presentation={presentation} reveal={roomState.reveal} question={roomState.questionData} attendee={attendeeState} onReaction={solo ? undefined : sendReaction} solo={solo} />;
+      : <PhoneReveal presentation={presentation} reveal={roomState.reveal} question={roomState.questionData} attendee={attendeeState} onReaction={solo ? undefined : sendReaction} solo={solo} soloProgressOutcomes={solo ? soloOutcomes : undefined} />;
     screenKey = `reveal-${presentation}-${questionInstanceId ?? 'unknown'}`;
   } else if (phase === 'leaderboard') {
     content = <PhoneLeaderboard attendee={attendeeState} room={roomState} />;
@@ -220,8 +221,8 @@ export const PhoneScreens: React.FC<PhoneScreensProps> = ({ link, roomId, device
   // screen change gets a fresh box (opacity fades in, scroll starts at the top) while re-renders
   // that keep the same key (a timer tick, a lock, a vote being sent) update in place as before.
   const shell = [solo ? 'phone-live-shell solo-shell' : 'phone-live-shell', framed ? 'room-frame' : undefined, solo ? shellClassName : undefined].filter(Boolean).join(' ');
-  return <PhoneLayout className={shell} brandMark={registered ? 'stacked' : 'none'} backdrop={<PhoneBackdrop scrim={registered ? 'stage' : 'join'} />} roomCode={solo ? undefined : roomId} attendeeName={solo ? undefined : attendeeState?.nickname} team={solo ? undefined : attendeeState?.team ?? undefined} connectionStatus={solo ? undefined : connectionStatus} hostDown={hostDown} announcement={announcement} announcementType={error || connectionStatus === 'offline' ? 'error' : reconnecting ? 'info' : announcement ? 'error' : 'info'} announcementAction={!solo && connectionStatus === 'offline' ? { label: 'Retry', onClick: retry } : undefined} showWakeLockIndicator={false} headerContent={solo ? headerContent : undefined} headerActions={solo ? headerActions : undefined} showFooter={Boolean(solo && footer)} footer={solo ? footer : undefined} scrollResetKey={screenKey}>
-    {content}
+  return <PhoneLayout className={shell} brandMark={registered ? 'stacked' : 'none'} backdrop={<PhoneBackdrop scrim={registered ? 'stage' : 'join'} soloBeams={solo} />} roomCode={solo ? undefined : roomId} attendeeName={solo ? undefined : attendeeState?.nickname} team={solo ? undefined : attendeeState?.team ?? undefined} connectionStatus={solo ? undefined : connectionStatus} hostDown={hostDown} announcement={announcement} announcementType={error || connectionStatus === 'offline' ? 'error' : reconnecting ? 'info' : announcement ? 'error' : 'info'} announcementAction={!solo && connectionStatus === 'offline' ? { label: 'Retry', onClick: retry } : undefined} showWakeLockIndicator={false} headerContent={solo ? headerContent : undefined} headerActions={solo ? headerActions : undefined} showFooter={Boolean(solo && footer)} footer={solo ? footer : undefined} scrollResetKey={screenKey}>
+    {solo ? <SoloFit>{content}</SoloFit> : content}
   </PhoneLayout>;
 };
 
@@ -230,12 +231,12 @@ export const PhoneSuite: React.FC<PhoneSuiteProps> = ({ roomId, initialDeviceId 
   const [deviceId] = useState(() => initialDeviceId || getOrCreateDeviceId());
   const link = usePhoneLink(roomId, deviceId, undefined, { maxReconnectAttempts: 12 }) as PhoneLink;
   // A phone follows the host's look and topic pattern switch when the room state carries them, which it does once the production
-  // relay allows the two keys (network/room-look.ts). Until then, and for a host that does not send them, it shows today's look
-  // with patterns on. The page's own flags (?look= and &pattern=) are testing overrides and win. It never reads the host's
-  // remembered pick.
-  const [flags] = useState(() => ({ look: lookFlag(window.location.search), patterns: patternFlag(window.location.search) }));
+  // relay allows the two keys (network/room-look.ts). Until then, and for a host that does not send them, it wears the look
+  // this device picked on the landing screen (2026-11-12), or Today, with patterns on. The page's own flags (?look= and
+  // &pattern=) are testing overrides and win.
+  const [flags] = useState(() => ({ look: lookFlag(window.location.search), patterns: patternFlag(window.location.search), remembered: readRememberedLook() }));
   const room = readRoomLook(link.roomState);
-  const look = resolvePhoneLook({ flag: flags.look, room: room.look });
+  const look = resolvePhoneLook({ flag: flags.look, room: room.look, remembered: flags.remembered });
   const patterns = resolvePhonePatterns({ flag: flags.patterns, room: room.patterns });
   return <LookRoot look={look} patterns={patterns}><PhoneScreens link={link} roomId={roomId} deviceId={deviceId} /></LookRoot>;
 };

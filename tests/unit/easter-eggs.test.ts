@@ -18,7 +18,7 @@ import { SyringeBandAid } from '../../src/eggs/band-aid/SyringeBandAid.tsx';
 import { PerfectRoundReward } from '../../src/eggs/perfect-round/PerfectRoundReward.tsx';
 import { PhoneClosing } from '../../src/phone/PhoneClosing.tsx';
 import { SOLO_TOPICS } from '../../src/data/decks/topics/index.ts';
-import { rightToken, questionKind } from '../../src/engine/kinds.ts';
+import { kindOptions, rightToken, questionKind } from '../../src/engine/kinds.ts';
 import { useGameStore } from '../../src/store/game-store.ts';
 import {
   dealTopicRound, isolateSoloStore, loadSoloPool, projectSolo, recordSoloVote, revealSoloAnswer, soloOutcomes, soloStep, startSoloRound, takeSoloStep,
@@ -80,7 +80,11 @@ const topic = (id: string) => {
 function wrongToken(question: Question): string {
   const right = rightToken(question);
   if (questionKind(question) === 'binary') return right === 'true' ? 'false' : 'true';
-  if (questionKind(question) === 'order') return right.split('-').reverse().join('-');
+  if (questionKind(question) === 'order' || questionKind(question) === 'match') return right.split('-').reverse().join('-');
+  // Spot the mistake: another pharmacist line (a patient line is never a choice). Who's due: the first card flipped.
+  if (questionKind(question) === 'spot') return (kindOptions(question) ?? []).find((option) => option.token !== right)!.token;
+  if (questionKind(question) === 'due') return right.split('-').map((part, index) => (index === 0 ? (part === 'a' ? 'b' : 'a') : part)).join('-');
+  if (questionKind(question) === 'sort') return right.split('-').map((part, index) => (index === 0 ? (part === 'a' ? 'b' : 'a') : part)).join('-');
   return right === 'a' ? 'b' : 'a';
 }
 
@@ -121,7 +125,7 @@ function playRound(pool: SoloPool, pace: SoloPaceMode, answer: (index: number, q
 const PACES: readonly SoloPaceMode[] = ['today', 'run', 'climb', 'best'];
 // Flu deals true or false, myth among three, which patient and estimate in its first round, and At the counter
 // deals an order question, so between them every kind is played on every pace.
-const TOPICS = ['flu', 'at-the-counter'];
+const TOPICS = ['flu', 'at-the-counter', 'tetanus'];
 
 test('a real round played all right earns the reward on every pace, and one miss or no answers does not', async () => {
   const kinds = new Set<string>();
@@ -148,7 +152,7 @@ test('a real round played all right earns the reward on every pace, and one miss
       assert.equal(isPerfectRound(unanswered.outcomes), false, `${topicId} ${pace}: no answers means no reward`);
     }
   }
-  const everyKind = ['binary', 'estimate', 'myth-among-three', 'order', 'which-patient'];
+  const everyKind = ['binary', 'craft', 'due', 'estimate', 'match', 'myth-among-three', 'order', 'sort', 'spot', 'which-patient'];
   assert.deepEqual([...kinds].sort(), everyKind, 'the perfect rounds covered every question kind');
   assert.deepEqual([...missedKinds].sort(), everyKind, 'and a miss on every kind was tried');
 });
@@ -167,7 +171,7 @@ test('the count reads the real round: What to say\'s own whole rotation, played 
     attendee: view.attendeeState, room: view.roomState, solo: true, outcomes: played.outcomes,
     reward: React.createElement(PerfectRoundReward, { total: total! }),
   }));
-  assert.match(html, new RegExp(`>${wholeRotation} of ${wholeRotation} right<`), 'the close scores the whole round');
+  assert.match(html, new RegExp(`class="solo-closing__score-number">${wholeRotation}</span><span class="solo-closing__score-context">of ${wholeRotation} right</span>`), 'the large score and its context describe the whole round');
   assert.equal((html.match(/data-outcome="right"/g) ?? []).length, wholeRotation, 'the strip draws the whole round');
   assert.match(html, new RegExp(`>${wholeRotation} for ${wholeRotation}<`), 'the reward counts the whole round');
   // One miss anywhere in the round, and there is no count to show.

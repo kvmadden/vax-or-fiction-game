@@ -4,6 +4,8 @@ import { ShowWordmark } from '../components/show/ShowWordmark';
 import { StageCones } from '../components/show/StageCones';
 import { tapUi } from '../engine/audio-cues';
 import { useLandingMusicLifecycle, useLandingMusicStore } from '../engine/landing-music';
+import { LandingLookPicker } from '../looks/LandingLookPicker';
+import { LookPageArt } from '../looks/LookPageArt';
 
 export interface EntryProps {
   onHost: () => void;
@@ -24,6 +26,7 @@ export const Entry: React.FC<EntryProps> = React.memo(({ onHost, onJoin, onSolo 
   return (
     <main className="entry-screen entry-screen-hero" data-screen="entry">
       <div className="entry-stage" aria-hidden="true">
+        <LookPageArt />
         <StageCones calm />
         <div className="show-lights" />
       </div>
@@ -31,7 +34,6 @@ export const Entry: React.FC<EntryProps> = React.memo(({ onHost, onJoin, onSolo 
         <ShowWordmark bandAidEgg />
       </h1>
       <section className="entry-card" aria-label="Ways to play">
-        <p className="entry-kicker" data-role="entry-kicker">What's your best prediction?</p>
         <p className="entry-orientation">
           Talk it through.<br />Let the evidence surprise you.
         </p>
@@ -41,6 +43,7 @@ export const Entry: React.FC<EntryProps> = React.memo(({ onHost, onJoin, onSolo 
           <button className="entry-secondary entry-solo" type="button" onClick={() => { hardStopMusic(); tapUi(); onSolo(); }}>Play on your own</button>
         </div>
       </section>
+      <div className="entry-footer-wrap">
       <nav className="entry-footer" aria-label="Site pages">
         <a href="/about" onClick={() => tapUi()}>About</a>
         <a href="/disclaimer" onClick={() => tapUi()}>Disclaimer</a>
@@ -48,6 +51,10 @@ export const Entry: React.FC<EntryProps> = React.memo(({ onHost, onJoin, onSolo 
         <a href="/terms" onClick={() => tapUi()}>Terms</a>
         <a href="/credits" onClick={() => tapUi()}>Credits</a>
       </nav>
+      <p className="entry-credit">Made by Kevin Madden, PharmD</p>
+      </div>
+      {/* The look control sits beside the music toggle, after the footer nav for the same tab-order reason. */}
+      <LandingLookPicker />
       {/* After the footer nav in DOM order (position is fixed, so it does not move on screen)
           so it is not the first tab stop ahead of the three primary actions. */}
       <button

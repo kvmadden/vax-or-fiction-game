@@ -1,0 +1,32 @@
+/* Readability on every screen, Today included (owner review of the Look sheet, 2026-11-12). The look-specific half, the
+   backer card and each look's own text lift, is src/looks/readability.css, which loads with the drawn looks.
+
+   The question's words lift off their background with a soft drop shadow. A true or false card reserves room under its label
+   for the tally the reveal fills in, so before the reveal its label sat above the card's middle. The label now sits at the
+   middle until the tally arrives, by a transform, so the card's box (and the beat-stable layout) is unchanged. */
+
+/* ---- 2: the text lift ------------------------------------------------------------------------------ */
+:root body .question-shell .question-show-frame .question-stage-copy :is(h1, [data-comp-id="statement"]),
+:root .phone-live-shell :is(.phone-vote-stem, .solo-reveal-stem, .stamp-claim__text) {
+  text-shadow: 0 2px 6px color-mix(in srgb, var(--color-void) 55%, transparent);
+}
+
+/* ---- 4: true or false labels at the card's middle ---------------------------------------------------- */
+:root body .question-shell .question-show-frame--binary [data-tally='below'] .answer-bar .answer-bar__main {
+  transition: transform var(--transition-smooth, 260ms) var(--ease-screen-fade, cubic-bezier(0.4, 0, 0.2, 1));
+}
+
+:root body .question-shell .question-show-frame--binary [data-tally='below'] .answer-bar:has(.answer-bar__poll:empty) .answer-bar__main {
+  /* Half of what the empty tally reserves below the label: its own height and the column's 8 px gap. */
+  transform: translateY(calc((var(--stage-stat-pct) + var(--kit-space-8) + var(--stage-stat-votes) + var(--kit-space-8)) / 2));
+}
+
+:root body .question-shell .question-show-frame--binary .answer-bar .answer-bar__label {
+  line-height: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root body .question-shell .question-show-frame--binary [data-tally='below'] .answer-bar .answer-bar__main {
+    transition: none;
+  }
+}

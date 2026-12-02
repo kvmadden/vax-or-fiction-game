@@ -1,16 +1,18 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { PATTERN_FAMILIES, type PatternFamilyId } from "./families";
-import { familyForStatement } from "./topic-map";
+import { type PatternTile } from "./families";
+import { defaultBackdrop, planRound, plannedBackdrop, type Backdrop, type RoundPlan } from "./backdrop-plan";
+import { useSoloBackdropRound } from "./warm-tiles";
 import "./patterns.css";
 
 /**
  * The topic pattern layer (VOF-94): the question's topic as a soft engraved texture behind every word, on the big
  * screen and on the phone. It reads only the question's statement, so it draws once per question and never with the
- * beat. The tile is a mask in public/pattern-art/<family>.webp and takes its ink and strength from patterns.css, so
- * the tile carries no colour of its own and every look tints it.
+ * beat. The tile is a mask in public/pattern-art/<file>.webp and takes its ink and strength from patterns.css, so
+ * the tile carries no colour of its own and every look tints it. Which tile, and where it lands, comes from backdrop-plan.ts:
+ * in a solo round every question lays its topic's tile at its own placement (its reveal keeps that picture), and everywhere else a question draws its family's tile.
  *
  * This module, its stylesheet and the index of questions load only when a question first needs them (see
- * TopicPatternSlot), and a family's tile loads only when a question of that family is asked. A tile that is still
+ * TopicPatternSlot), and a tile loads only when a question that draws it is asked or its solo round warms it. A tile that is still
  * loading draws nothing and keeps the layer already on screen, so a pattern never pops in half drawn. A tile that
  * will not load, or that has not come within a few seconds, lets the layer on screen leave and leaves the question
  * exactly as it was. The next question asks for the tile again.
@@ -19,39 +21,65 @@ import "./patterns.css";
 /** The big screen, a phone, or the sample question on the setup Look screen (LookSample.tsx). */
 type Surface = "stage" | "phone" | "preview";
 
-/** How long a layer takes to arrive and to leave. */
+/** How long a layer takes to arrive and to leave. The big screen keeps its slow, calm arrival. On a phone the art arrives with
+ *  its screen, inside the same 200 to 340ms the screen itself moves in, so it never reads as popping in late (motion pass, 2026-11-12). */
 const ENTER_MS = 900;
 const LEAVE_MS = 420;
+const PHONE_ENTER_MS = 340;
+const PHONE_LEAVE_MS = 240;
+const enterMs = (surface: Surface) => (surface === "phone" ? PHONE_ENTER_MS : ENTER_MS);
+const leaveMs = (surface: Surface) => (surface === "phone" ? PHONE_LEAVE_MS : LEAVE_MS);
 /** How long a question's tile may take before the layer already on screen leaves without it. The tile still draws if it arrives later. */
 const STALL_MS = 2500;
 
-const tileUrl = (family: PatternFamilyId) => `${(import.meta.env?.BASE_URL ?? "/").replace(/\/?$/, "/")}pattern-art/${family}.webp`;
+const tileUrl = (tile: string) => `${(import.meta.env?.BASE_URL ?? "/").replace(/\/?$/, "/")}pattern-art/${tile}.webp`;
 
-/** The tiles this page has decoded, so a layer that comes back shows on its first frame. A failure is never remembered. */
-const decoded = new Set<PatternFamilyId>();
-/** The tiles on their way, so two questions of one family asking in quick succession share one request. */
-const inFlight = new Map<PatternFamilyId, Promise<boolean>>();
+/** The tiles this page has decoded, by file, so a layer that comes back shows on its first frame. A failure is never remembered. */
+const decoded = new Set<string>();
+/** The tiles on their way, so two questions asking for one tile in quick succession share one request. */
+const inFlight = new Map<string, Promise<boolean>>();
 
-function loadTile(family: PatternFamilyId): Promise<boolean> {
-  if (decoded.has(family)) return Promise.resolve(true);
+function loadTile(file: string): Promise<boolean> {
+  if (decoded.has(file)) return Promise.resolve(true);
   if (typeof Image === "undefined") return Promise.resolve(false);
-  const pending = inFlight.get(family);
+  const pending = inFlight.get(file);
   if (pending) return pending;
   const request = new Promise<boolean>((resolve) => {
     const image = new Image();
     image.decoding = "async";
+    // The layer draws the tile as a CSS mask, and a mask is fetched in CORS mode. A plain Image is not, so the two used to be two
+    // requests for one file. Asking the same way lets the mask reuse this download (perf pass, 2026-11-12).
+    image.crossOrigin = "anonymous";
     image.onload = () => {
       const ok = image.naturalWidth > 0;
-      if (ok) decoded.add(family);
+      if (ok) decoded.add(file);
       resolve(ok);
     };
     image.onerror = () => resolve(false);
-    image.src = tileUrl(family);
+    image.src = tileUrl(file);
   }).finally(() => {
-    inFlight.delete(family);
+    inFlight.delete(file);
   });
-  inFlight.set(family, request);
+  inFlight.set(file, request);
   return request;
+}
+
+/** The plan of the last solo round asked for, kept while its statements keep their identity, so a round plans once. */
+let lastPlan: { statements: readonly (string | null | undefined)[]; plan: RoundPlan } | null = null;
+function planFor(statements: readonly (string | null | undefined)[]): RoundPlan {
+  if (lastPlan?.statements !== statements) lastPlan = { statements, plan: planRound(statements) };
+  return lastPlan.plan;
+}
+
+/**
+ * Warms the tiles a solo round will draw, in the order it first shows them, one at a time so the first one is never starved by
+ * the rest (perf pass, 2026-11-12). A tile warmed here is in `decoded` by the time its screen comes, so its layer draws on that
+ * screen's first frame instead of arriving late. `limit` warms only the first few. A tile that fails here is simply asked for
+ * again by its question.
+ */
+export async function warmRound(statements: readonly (string | null | undefined)[], limit = Infinity): Promise<void> {
+  const tiles: readonly PatternTile[] = planFor(statements).tiles;
+  for (const tile of tiles.slice(0, limit)) await loadTile(tile.file);
 }
 
 const reducedMotion = () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
@@ -59,8 +87,10 @@ const reducedMotion = () => typeof window !== "undefined" && Boolean(window.matc
 /** Where a layer stands: drawing now, or leaving while the next one comes in. */
 interface Layer {
   id: number;
-  family: PatternFamilyId;
+  backdrop: Backdrop;
   leaving: boolean;
+  /** The first layer of a phone screen with its tile already decoded is simply there with its screen, so it has no fade of its own. */
+  instant?: boolean;
 }
 
 interface PatternLayerProps {
@@ -83,14 +113,14 @@ const PatternLayer: React.FC<PatternLayerProps> = ({ layer, surface, onGone }) =
   // The arrival starts before the first paint, so the layer is never seen at full strength for a frame.
   useLayoutEffect(() => {
     const element = node.current;
-    if (!element || typeof element.animate !== "function" || reducedMotion()) return undefined;
+    if (!element || typeof element.animate !== "function" || reducedMotion() || layer.instant) return undefined;
     const easing = getComputedStyle(element).getPropertyValue("--kit-ease").trim() || "ease-out";
-    const animation = element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ENTER_MS, easing });
+    const animation = element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: enterMs(surface), easing });
     arriving.current = animation;
     return () => {
       animation.cancel();
     };
-  }, []);
+  }, [surface, layer.instant]);
 
   useLayoutEffect(() => {
     if (!layer.leaving) return undefined;
@@ -103,20 +133,22 @@ const PatternLayer: React.FC<PatternLayerProps> = ({ layer, surface, onGone }) =
         leaveFrom.current = Number.isFinite(reached) ? reached : 1;
       }
       arriving.current?.cancel();
-      leave = element.animate([{ opacity: leaveFrom.current }, { opacity: 0 }], { duration: LEAVE_MS, easing: "ease-in", fill: "forwards" });
+      leave = element.animate([{ opacity: leaveFrom.current }, { opacity: 0 }], { duration: leaveMs(surface), easing: "ease-in", fill: "forwards" });
     }
-    const timer = window.setTimeout(() => onGone(layer.id), LEAVE_MS);
+    const timer = window.setTimeout(() => onGone(layer.id), leaveMs(surface));
     return () => {
       window.clearTimeout(timer);
       leave?.cancel();
     };
-  }, [layer.leaving, layer.id, onGone]);
+  }, [layer.leaving, layer.id, onGone, surface]);
 
   return (
     <div
       ref={node}
       className="topic-pattern"
-      data-family={layer.family}
+      data-family={layer.backdrop.family}
+      data-tile={layer.backdrop.tile.file}
+      data-placement={layer.backdrop.placement.id}
       data-surface={surface}
       data-leaving={layer.leaving || undefined}
       aria-hidden="true"
@@ -124,7 +156,15 @@ const PatternLayer: React.FC<PatternLayerProps> = ({ layer, surface, onGone }) =
       <div className="topic-pattern__hold">
         <div
           className="topic-pattern__tile"
-          style={{ ["--pattern-tile" as string]: `url("${tileUrl(layer.family)}")`, ["--pattern-scale" as string]: PATTERN_FAMILIES[layer.family].scale }}
+          style={{
+            ["--pattern-tile" as string]: `url("${tileUrl(layer.backdrop.tile.file)}")`,
+            ["--pattern-scale" as string]: layer.backdrop.tile.scale,
+            ["--pattern-zoom" as string]: layer.backdrop.placement.zoom,
+            ["--pattern-dx" as string]: layer.backdrop.placement.dx,
+            ["--pattern-dy" as string]: layer.backdrop.placement.dy,
+            ["--pattern-rotate" as string]: `${layer.backdrop.placement.rotate}deg`,
+            ["--pattern-mirror" as string]: layer.backdrop.placement.mirror ? -1 : 1,
+          }}
         />
       </div>
     </div>
@@ -138,7 +178,16 @@ export interface TopicPatternProps {
 }
 
 export const TopicPattern: React.FC<TopicPatternProps> = React.memo(({ surface, statement }) => {
-  const wanted = useMemo(() => familyForStatement(statement), [statement]);
+  // A solo round on the phone plans every screen's picture (backdrop-plan.ts). Anywhere else, or a statement the round does not
+  // hold, draws the question's family tile as the layer always has.
+  const round = useSoloBackdropRound();
+  const planned = surface === "phone" && round ? planFor(round.statements) : null;
+  const revealing = Boolean(planned && round?.revealing);
+  const wanted = useMemo(
+    () => (planned ? plannedBackdrop(planned, statement, revealing) : null) ?? defaultBackdrop(statement),
+    [planned, statement, revealing],
+  );
+  const wantedFile = wanted?.tile.file ?? null;
   const key = statement ?? null;
   // A tile starts loading when a question of its family is asked. The page's record of decoded tiles is read while rendering,
   // so the layer draws on the very frame the tile is ready, and a settled load only asks for a new render.
@@ -147,12 +196,12 @@ export const TopicPattern: React.FC<TopicPatternProps> = React.memo(({ surface, 
   // on the network costs one question and not the rest of the game, and a tile that arrives late still draws.
   const [gaveUpFor, setGaveUpFor] = useState<string | null>(null);
   useEffect(() => {
-    if (!wanted || decoded.has(wanted)) return undefined;
+    if (!wantedFile || decoded.has(wantedFile)) return undefined;
     let alive = true;
     const stalled = window.setTimeout(() => {
       if (alive) setGaveUpFor(key);
     }, STALL_MS);
-    void loadTile(wanted).then((ok) => {
+    void loadTile(wantedFile).then((ok) => {
       if (!alive) return;
       window.clearTimeout(stalled);
       if (ok) announce((count) => count + 1);
@@ -162,19 +211,20 @@ export const TopicPattern: React.FC<TopicPatternProps> = React.memo(({ surface, 
       alive = false;
       window.clearTimeout(stalled);
     };
-  }, [wanted, key]);
-  // The family to draw: null for none (no question, or a tile that will not load), undefined while its tile is still loading.
-  const ready = !wanted ? null : decoded.has(wanted) ? wanted : gaveUpFor === key ? null : undefined;
+  }, [wantedFile, key]);
+  // The picture to draw: null for none (no question, or a tile that will not load), undefined while its tile is still loading.
+  const ready = !wanted ? null : decoded.has(wanted.tile.file) ? wanted : gaveUpFor === key ? null : undefined;
 
-  // The layers on screen. A new family fades in while the one before it fades out, and no family at all fades the last one out.
-  // This is derived from `ready` while rendering, so there is no frame in between.
+  // The layers on screen. A new picture (another tile, or the same tile at another placement) fades in while the one before it
+  // fades out, and no picture at all fades the last one out. This is derived from `ready` while rendering, so there is no frame in between.
   const [layers, setLayers] = useState<Layer[]>([]);
-  const [shown, setShown] = useState<PatternFamilyId | null | undefined>(undefined);
-  if (ready !== undefined && ready !== shown) {
-    setShown(ready);
+  const [shown, setShown] = useState<string | null | undefined>(undefined);
+  const readyKey = ready === undefined ? undefined : ready === null ? null : ready.key;
+  if (readyKey !== undefined && readyKey !== shown) {
+    setShown(readyKey);
     setLayers((current) => {
       const leaving = current.map((layer) => ({ ...layer, leaving: true }));
-      return ready === null ? leaving : [...leaving, { id: (current.at(-1)?.id ?? 0) + 1, family: ready, leaving: false }];
+      return ready ? [...leaving, { id: (current.at(-1)?.id ?? 0) + 1, backdrop: ready, leaving: false, instant: surface === "phone" && current.length === 0 }] : leaving;
     });
   }
   const gone = useCallback((id: number) => setLayers((current) => current.filter((layer) => layer.id !== id)), []);

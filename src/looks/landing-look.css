@@ -1,0 +1,223 @@
+/* The landing screen's look control (2026-11-12): a round button beside the music toggle, the same size and glass, and
+   a small sheet of the four looks. Tokens only, spacing on the 4 to 64 scale, every target at least 44px. */
+
+.entry-look-toggle {
+  position: fixed;
+  top: max(var(--kit-space-16), env(safe-area-inset-top));
+  /* One 48px toggle and an 8px gap to the left of the music toggle. */
+  right: calc(max(var(--kit-space-16), env(safe-area-inset-right)) + var(--kit-space-48) + var(--kit-space-8));
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--kit-space-48);
+  height: var(--kit-space-48);
+  min-width: var(--kit-touch);
+  min-height: var(--kit-touch);
+  padding: 0;
+  border: 1px solid var(--color-film-border);
+  border-radius: var(--kit-radius-full);
+  background-color: var(--color-glass);
+  background-image: linear-gradient(var(--color-film), var(--color-film));
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  box-shadow: var(--kit-rim), var(--kit-drop);
+  transition: color 180ms ease, border-color 180ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.entry-look-toggle svg {
+  width: var(--kit-space-24);
+  height: var(--kit-space-24);
+  stroke-width: 2.25;
+}
+
+.entry-look-toggle:hover,
+.entry-look-toggle[aria-expanded="true"] {
+  border-color: color-mix(in srgb, var(--color-gold) 36%, var(--color-film-border));
+  color: var(--color-ink);
+}
+
+.entry-look-toggle:active {
+  transform: scale(0.96);
+}
+
+.entry-look-toggle:focus-visible {
+  outline: var(--kit-space-4) solid var(--color-ink);
+  outline-offset: var(--kit-space-4);
+}
+
+@media (max-width: 640px) {
+  .entry-look-toggle {
+    top: max(var(--kit-space-12), env(safe-area-inset-top));
+    right: calc(max(var(--kit-space-12), env(safe-area-inset-right)) + var(--kit-space-48) + var(--kit-space-8));
+  }
+}
+
+/* ---- The sheet ----------------------------------------------------------------------------------- */
+.entry-look-sheet {
+  width: min(100vw - var(--kit-space-32), 480px);
+  max-width: none;
+  max-height: calc(100dvh - var(--kit-space-32));
+  margin: auto auto max(var(--kit-space-16), env(safe-area-inset-bottom));
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--color-film-border);
+  border-radius: var(--kit-radius-24);
+  background-color: var(--color-panel-navy);
+  color: var(--color-ink);
+  font-family: var(--kit-font-sans);
+  box-shadow: var(--kit-rim), var(--kit-drop-deep);
+}
+
+@media (min-width: 641px) {
+  .entry-look-sheet {
+    margin: auto;
+  }
+}
+
+.entry-look-sheet::backdrop {
+  background: color-mix(in srgb, var(--color-void) 60%, transparent);
+}
+
+.entry-look-sheet[open] {
+  animation: entry-look-sheet-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.entry-look-sheet[open]::backdrop {
+  animation: entry-look-backdrop-in 240ms ease-out both;
+}
+
+@keyframes entry-look-sheet-in {
+  from { opacity: 0; transform: translateY(var(--kit-space-16)); }
+}
+
+@keyframes entry-look-backdrop-in {
+  from { opacity: 0; }
+}
+
+.entry-look-sheet__panel {
+  display: grid;
+  gap: var(--kit-space-16);
+  padding: var(--kit-space-16);
+}
+
+.entry-look-sheet__title {
+  margin: 0;
+  padding-inline: var(--kit-space-4);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-ink);
+}
+
+.entry-look-sheet__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--kit-space-12);
+}
+
+.entry-look-option {
+  position: relative;
+  display: grid;
+  gap: var(--kit-space-8);
+  min-height: var(--kit-touch);
+  padding: var(--kit-space-8);
+  border: 2px solid var(--color-film-border);
+  border-radius: var(--kit-radius-16);
+  background-color: color-mix(in srgb, var(--color-stage-deep) 70%, transparent);
+  cursor: pointer;
+  transition: border-color 160ms ease, transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.entry-look-option:active {
+  transform: scale(0.98);
+}
+
+.entry-look-option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.entry-look-option:has(input:checked) {
+  border-color: var(--color-gold);
+}
+
+.entry-look-option:has(input:focus-visible) {
+  outline: var(--kit-space-4) solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+/* The setup card's still, at the sheet's own width. */
+.entry-look-option .look-thumb {
+  grid-column: auto;
+  grid-row: auto;
+  width: 100%;
+  border-radius: var(--kit-radius-8);
+}
+
+.entry-look-option__name {
+  padding-inline: var(--kit-space-4);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-ink);
+}
+
+.entry-look-option__check {
+  position: absolute;
+  top: var(--kit-space-12);
+  right: var(--kit-space-12);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--kit-space-24);
+  height: var(--kit-space-24);
+  border-radius: var(--kit-radius-full);
+  background-color: var(--color-gold);
+  color: var(--color-on-gold);
+}
+
+.entry-look-option__check svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 3;
+}
+
+.entry-look-option:has(input:checked) .entry-look-option__check {
+  display: flex;
+}
+
+.entry-look-sheet__done {
+  min-height: var(--kit-touch);
+  padding: var(--kit-space-12) var(--kit-space-24);
+  border: 1px solid var(--color-film-border);
+  border-radius: var(--kit-radius-full);
+  background-color: var(--color-glass);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.entry-look-sheet__done:focus-visible {
+  outline: var(--kit-space-4) solid var(--color-ink);
+  outline-offset: var(--kit-space-4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entry-look-sheet[open],
+  .entry-look-sheet[open]::backdrop {
+    animation: none;
+  }
+
+  .entry-look-toggle,
+  .entry-look-option {
+    transition: none;
+  }
+}

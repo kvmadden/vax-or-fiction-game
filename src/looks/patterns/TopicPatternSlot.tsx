@@ -19,10 +19,25 @@ const nothing: React.FC<TopicPatternProps> = () => null;
  * would throw it again on every remount, and a browser remembers a module that failed to load, so the empty layer stays for the
  * rest of the page session. Reloading the page tries again.
  */
-const TopicPattern = lazy(() => import("./TopicPattern").catch((error: unknown) => {
+const loadLayer = (): Promise<{ default: React.ComponentType<TopicPatternProps> }> => import("./TopicPattern").catch((error: unknown) => {
   console.warn("The topic pattern layer could not be loaded, so questions go without it until the page is reloaded.", error);
   return { default: nothing };
-}));
+});
+const TopicPattern = lazy(loadLayer);
+
+/**
+ * The layer once it has been fetched ahead of its first question (warmTopicPatternLayer). A slot that mounts after that draws it with
+ * no Suspense wait at all. Without this, the first question suspends on the lazy import even though the file is already in memory,
+ * and React holds a revealed boundary back for up to 300ms, so the art came in that long after the words (backgrounds pass, 2026-11-13).
+ */
+let fetchedLayer: React.ComponentType<TopicPatternProps> | null = null;
+
+/** Fetches the pattern layer's module and keeps it, so the first question that draws it mounts it on its first frame. Never throws. */
+export function warmTopicPatternLayer(): Promise<void> {
+  return loadLayer().then((module) => {
+    if (module.default !== nothing) fetchedLayer = module.default;
+  }, () => undefined);
+}
 
 /**
  * A layer that loads and then throws must not take a question down either. The boundary draws nothing in its place and says so in the
@@ -54,13 +69,17 @@ export const TopicPatternSlot: React.FC<TopicPatternSlotProps> = React.memo(({ s
   const { patterns } = useLook();
   const quiet = useQuietViewer();
   const [asked, setAsked] = useState(false);
+  // The layer this slot draws, decided once when a question first asks for it, so a fetch that lands later never swaps the component
+  // under a live layer.
+  const [Layer, setLayer] = useState<React.ComponentType<TopicPatternProps> | null>(null);
   const askedNow = askedFor(asked, patterns, statement);
   if (askedNow !== asked) setAsked(askedNow);
-  if (!layerMounted(askedNow, patterns, quiet)) return null;
+  if (askedNow && !Layer) setLayer(() => fetchedLayer ?? TopicPattern);
+  if (!Layer || !layerMounted(askedNow, patterns, quiet)) return null;
   return (
     <LayerBoundary>
       <Suspense fallback={null}>
-        <TopicPattern surface={surface} statement={statement} />
+        <Layer surface={surface} statement={statement} />
       </Suspense>
     </LayerBoundary>
   );

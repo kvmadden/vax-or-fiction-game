@@ -10,8 +10,10 @@ import { EmphasizedText } from '../components/EmphasizedText';
 import { LOCKED_SAT_OUT, LOCKED_WAIT } from './phone-live-copy';
 import { SCREEN_FADE_EASE, SCREEN_FADE_S } from '../ui/screen-fade';
 import { VoteDock } from './VoteDock';
+import { MatchVote, SlideVote, SortVote, SwipeVote } from './formats/InteractiveVote';
+import { CraftVote, DueVote, SpotVote } from './formats/ThinkingVote';
 
-export type QuestionType = 'binary' | 'myth' | 'myth-among-three' | 'estimate' | 'order' | 'which-patient';
+export type QuestionType = 'binary' | 'myth' | 'myth-among-three' | 'estimate' | 'order' | 'which-patient' | 'sort' | 'match' | 'spot' | 'due' | 'craft';
 
 export interface PhoneVoteProps {
   questionType: QuestionType;
@@ -69,6 +71,16 @@ const PhoneVoteForm: React.FC<PhoneVoteProps> = ({
   const steps = questionData?.steps ?? EMPTY_STEPS;
   const byToken = useMemo(() => new Map(steps.map((step) => [step.token, step])), [steps]);
   const isOrder = questionType === 'order';
+  // Solo's interactive formats (src/phone/formats): a swipe or a slide presents a binary or an estimate, and sort and
+  // match are their own kinds. A room phone never gets these questions, so only solo's dock draws them.
+  const interactiveFormat = !solo || !questionData ? null
+    : questionData.format === 'swipe' && questionType === 'binary' ? 'swipe'
+      : (questionData.format === 'slide' || questionData.format === 'meter') && questionType === 'estimate' ? questionData.format
+        : questionType === 'sort' && questionData.sort ? 'sort'
+          : questionType === 'match' && questionData.match ? 'match'
+            : questionType === 'spot' && questionData.spot ? 'spot'
+              : questionType === 'due' && questionData.due ? 'due'
+                : questionType === 'craft' && questionData.craft ? 'craft' : null;
 
   // A changed answer remains on the editable page until the relay returns the authoritative choice. A new choice
   // changes `acceptedChoice`; a same-token resubmission needs the ACK occurrence from PhoneSuite to prove it was
@@ -172,7 +184,7 @@ const PhoneVoteForm: React.FC<PhoneVoteProps> = ({
   // The sat-out receipt below already carries LOCKED_SAT_OUT once. Silencing the badge here too,
   // the same move F-05 made for the locked-and-answered state, so it says it once, not twice.
   const badgeCopy = {
-    open: kindInstructionLine(questionData ? { kind: questionData.kind, statement: questionData.statement, reply: questionData.reply } : null, 'phone'),
+    open: kindInstructionLine(questionData ? { kind: questionData.kind, statement: questionData.statement, reply: questionData.reply, format: questionData.format } : null, 'phone'),
     sending: 'Sending…',
     in: isOrder ? 'Your order is in' : 'Your answer is in',
     locked: '',
@@ -204,18 +216,18 @@ const PhoneVoteForm: React.FC<PhoneVoteProps> = ({
   // rather than wrapping into the label and looking like an answer key.
   const renderOrderSteps = (tokens: string[]) => tokens.map((token, index) => {
     const step = byToken.get(token);
-    return <div key={token} className="phone-order-step phone-option-card" style={{ minHeight: "var(--kit-touch)", padding: "var(--kit-space-8)", border: "1px solid var(--color-hairline)", borderRadius: "var(--kit-radius-12)", backgroundColor: "var(--color-panel-navy)" }}><span className="phone-order-step__position" aria-hidden="true">{index + 1}</span><span className="phone-order-step__label">{step?.text}</span><div className="phone-order-step__actions"><button type="button" data-role="order-move-up" aria-label={`Move ${step?.text ?? token} up`} disabled={disabled || index === 0} onClick={() => move(index, -1)} style={{ ...actionStyle, minWidth: "var(--kit-touch)" }}>↑</button><button type="button" data-role="order-move-down" aria-label={`Move ${step?.text ?? token} down`} disabled={disabled || index === order.length - 1} onClick={() => move(index, 1)} style={{ ...actionStyle, minWidth: "var(--kit-touch)" }}>↓</button></div></div>;
+    return <div key={token} className="phone-order-step phone-option-card" style={{ minHeight: "var(--kit-touch)", padding: "var(--kit-space-8)", borderRadius: "var(--kit-radius-12)" }}><span className="phone-order-step__position" aria-hidden="true">{index + 1}</span><span className="phone-order-step__label">{step?.text}</span><div className="phone-order-step__actions"><button type="button" data-role="order-move-up" aria-label={`Move ${step?.text ?? token} up`} disabled={disabled || index === 0} onClick={() => move(index, -1)}>↑</button><button type="button" data-role="order-move-down" aria-label={`Move ${step?.text ?? token} down`} disabled={disabled || index === order.length - 1} onClick={() => move(index, 1)}>↓</button></div></div>;
   });
   const orderControls = <motion.div key="order-controls" layout={childLayout} className="phone-order-list" data-role="phone-order-list">{steps.length ? <>{renderOrderSteps(order)}<p aria-live="polite" className="sr-only" data-role="order-move-announce">{orderAnnouncement}</p><button type="button" data-action="submit-order" disabled={disabled} className="phone-submit" onClick={() => submit(order.join('-'))} style={{ ...actionStyle, minHeight: "var(--kit-touch)", border: 0, backgroundColor: "var(--color-gold)", color: "var(--color-stage-deep)", fontWeight: 'bold' }}>Submit order</button></> : <p style={{ color: "var(--color-ink-dim)" }}>Waiting for order steps.</p>}</motion.div>;
 
   return <section className="phone-vote-surface phone-question-screen" data-role="phone-vote-container" data-screen="question" data-kind={questionType} data-question-id={questionData?.id} data-discussion-paused={isDiscussionPaused ? 'true' : 'false'} style={{ minHeight: 0, padding: "var(--kit-space-16)", gap: "var(--kit-space-16)", color: "var(--color-ink)", backgroundColor: isDiscussionPaused ? 'color-mix(in srgb, var(--color-void) 92%, black)' : "var(--color-canvas-navy)", touchAction: 'manipulation', overscrollBehaviorY: 'contain' }}>
     <div data-role="phone-vote-top" className="phone-vote-hero">
       <div className="phone-vote-meta">
-        <p data-role="phone-question-kicker" className="phone-question-kicker">{kindEyebrow({ kind: questionData?.kind, statement: questionData?.statement, reply: questionData?.reply })}</p>
+        <p data-role="phone-question-kicker" className="phone-question-kicker">{kindEyebrow({ kind: questionData?.kind, statement: questionData?.statement, reply: questionData?.reply, format: questionData?.format })}</p>
         <span data-role="phone-vote-status" data-state={isDiscussionPaused ? 'paused' : locked ? 'locked' : 'open'} className={isDiscussionPaused || locked ? 'phone-vote-status' : 'sr-only'}>{isDiscussionPaused ? 'PAUSED FOR DISCUSSION' : locked ? VOTE_STATUS.locked : VOTE_STATUS.open}</span>
         <span data-role="timer-ring" data-urgent={!locked && effectiveTimerSeconds > 0 && effectiveTimerSeconds <= 10 ? 'true' : 'false'} className={locked || isDiscussionPaused || effectiveTimerSeconds <= 0 ? 'sr-only' : 'phone-vote-timer'}>{effectiveTimerSeconds > 0 || locked ? `${Math.max(0, effectiveTimerSeconds)}s` : ''}</span>
       </div>
-      <h3 data-role="question-stem" data-length={stemSize} className="phone-vote-stem"><EmphasizedText text={stemText || 'Waiting for the next question'} phrases={questionData?.emphasis} tone="heading" renderText={keepCompounds} /></h3>
+      <h3 data-role="question-stem" data-length={stemSize} className={interactiveFormat === 'swipe' ? 'sr-only' : 'phone-vote-stem'}><EmphasizedText text={stemText || 'Waiting for the next question'} phrases={questionData?.emphasis} tone="heading" renderText={keepCompounds} /></h3>
       {scenarioText ? (
         <p data-role="phone-question-scenario" className="phone-vote-scenario" style={{ margin: 0, whiteSpace: 'pre-line' }}>
           <span data-role="phone-scenario-label" className="phone-scenario-label">{scenarioLabel}</span>
@@ -229,7 +241,7 @@ const PhoneVoteForm: React.FC<PhoneVoteProps> = ({
       questionType={questionType}
       question={questionData}
       badgeState={badgeState}
-      openLine={kindInstructionLine(questionData ? { kind: questionData.kind, statement: questionData.statement, reply: questionData.reply } : null, 'phone')}
+      openLine={kindInstructionLine(questionData ? { kind: questionData.kind, statement: questionData.statement, reply: questionData.reply, format: questionData.format } : null, 'phone')}
       inLine={isOrder ? 'Your order is in' : 'Your answer is in'}
       visibleChoice={visibleChoice}
       locked={locked}
@@ -244,6 +256,7 @@ const PhoneVoteForm: React.FC<PhoneVoteProps> = ({
       className="phone-vote-dock"
       data-role="phone-dock"
       data-kind={questionType}
+      data-format={interactiveFormat ?? undefined}
       data-locked={locked ? 'true' : 'false'}
       data-answered={visibleChoice ? 'true' : 'false'}
       layout={!shouldReduceMotion}
@@ -254,7 +267,15 @@ const PhoneVoteForm: React.FC<PhoneVoteProps> = ({
           This line already carries the visible lock message, so it carries the announcement too,
           rather than adding a second, invisible live region for the same event. */}
       {locked && visibleChoice ? <motion.p layout={childLayout} data-role="phone-locked-wait" aria-live="polite" className="phone-locked-wait">{LOCKED_WAIT}</motion.p> : null}
-      {acknowledged || (locked && visibleChoice) ? choiceReceipt : lockedUnanswered ? lockedEmptyReceipt : (
+      {acknowledged || (locked && visibleChoice) ? choiceReceipt : lockedUnanswered ? lockedEmptyReceipt : interactiveFormat && questionData ? (
+        interactiveFormat === 'swipe' ? <SwipeVote question={questionData} statement={stemText} disabled={disabled} onChoose={handleChoice} />
+          : interactiveFormat === 'slide' || interactiveFormat === 'meter' ? <SlideVote question={questionData} disabled={disabled} onChoose={handleChoice} />
+            : interactiveFormat === 'sort' ? <SortVote question={questionData} disabled={disabled} onChoose={handleChoice} />
+              : interactiveFormat === 'match' ? <MatchVote question={questionData} disabled={disabled} onChoose={handleChoice} />
+                : interactiveFormat === 'spot' ? <SpotVote question={questionData} disabled={disabled} onChoose={handleChoice} />
+                  : interactiveFormat === 'due' ? <DueVote question={questionData} disabled={disabled} onChoose={handleChoice} />
+                    : <CraftVote question={questionData} disabled={disabled} onChoose={handleChoice} />
+      ) : (
         <>
           {questionType === 'binary' ? (
             <motion.div layout={childLayout} data-role="thumb-zone-actions" className="phone-thumb-zone">

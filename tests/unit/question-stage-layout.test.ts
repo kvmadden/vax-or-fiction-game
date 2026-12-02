@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { OrderQuestion } from "../../src/screens/questions/OrderQuestion";
-import { QUESTION_KINDS } from "../../src/engine/kinds";
+import { QUESTION_KINDS, SOLO_ONLY_KINDS } from "../../src/engine/kinds";
 import { vaxOrFictionDeck } from "../../src/data/decks/vax-or-fiction";
 
 const repoRoot = resolve(import.meta.dirname, "../..");
@@ -146,7 +146,8 @@ test("the stage owner gives every question kind exactly one rail track", () => {
     order: "--order .order-rail",
     estimate: "--estimate .estimate-answer-rail__options",
   };
-  for (const kind of QUESTION_KINDS) {
+  // Sort and match are solo-only kinds (src/phone/formats), never drawn on the stage.
+  for (const kind of QUESTION_KINDS.filter((entry) => !SOLO_ONLY_KINDS.includes(entry))) {
     const selector = railSelector[kind]!;
     const tracks = stageBlocks(stage).filter(
       (block) => block.selector.trimEnd().endsWith(selector) && /display\s*:\s*(grid|flex)/.test(block.body),

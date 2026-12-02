@@ -99,6 +99,9 @@
 .site-page-nav-links a {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
+  /* Keep labels intact on tablets. The nav can still wrap between links on phones. */
+  white-space: nowrap;
   min-height: var(--kit-touch);
   padding-inline: var(--kit-space-8);
   border-radius: var(--kit-radius-full);
@@ -165,6 +168,7 @@
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.08;
+  text-wrap: balance;
 }
 
 .site-page-lede {
@@ -173,6 +177,7 @@
   color: var(--color-ink-muted);
   font-size: clamp(17px, 2.4vw, 20px);
   line-height: 1.55;
+  text-wrap: pretty;
 }
 
 .site-page-gold {
@@ -203,6 +208,7 @@
   font-size: clamp(19px, 2.6vw, 23px);
   font-weight: 700;
   letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
 .site-page-body h2:first-child {
@@ -228,6 +234,7 @@
 
 .site-page-body li {
   margin-top: var(--kit-space-4);
+  text-wrap: pretty;
 }
 
 .site-page-body code {
@@ -261,6 +268,76 @@
   color: var(--color-gold-light);
 }
 
+/* Legal and about-page prose links are real phone controls, not 20px-high text targets.
+   Inline-flex reserves its own height in the line box, so it never steals space
+   from the surrounding sentence or overlaps the line above or below. Source
+   citation links keep their separate full-card hit area. */
+.site-page-body p > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--kit-touch);
+  vertical-align: middle;
+}
+
+.site-page-body p > a:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+
+/* Credits stays scannable on entry. Native details keeps every source link in the page
+   without making a visitor scroll through 39 cards before reaching other credits. */
+.site-page-citations {
+  margin-top: var(--kit-space-16);
+}
+
+.site-page-citations-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kit-space-12);
+  min-height: var(--kit-touch);
+  padding: var(--kit-space-12) var(--kit-space-16);
+  border: 1px solid var(--color-film-border);
+  border-radius: var(--kit-radius-8);
+  background-color: var(--color-glass);
+  color: var(--color-gold);
+  font-family: var(--kit-font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.site-page-citations-summary::-webkit-details-marker {
+  display: none;
+}
+
+.site-page-citations-summary::after {
+  content: "+";
+  font-family: var(--kit-font-mono);
+  font-size: 21px;
+  line-height: 1;
+}
+
+.site-page-citations-summary:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 3px;
+}
+
+.site-page-citations-summary-open,
+.site-page-citations[open] .site-page-citations-summary-closed {
+  display: none;
+}
+
+.site-page-citations[open] .site-page-citations-summary-open {
+  display: inline;
+}
+
+.site-page-citations[open] .site-page-citations-summary::after {
+  content: "−";
+}
+
 /* F-31: `.site-page-body ul` (below) carries an extra element-type selector, so it outranked
    this rule's own padding: 0 and put the list back at the default 22px indent (x=46 against the
    page's 24px content edge). Scoping to .site-page-body here matches that specificity exactly. */
@@ -276,10 +353,10 @@
   margin: var(--kit-space-16) 0 0;
 }
 
-/* F-31 follow-up: the link's own min-height plus a negative margin to cancel it made the visible
-   gap between title and date swing from 4px to 14px depending on how many lines the title wrapped
-   to. The whole card is the tap target now (li a::after covers it), so the link itself carries no
-   min-height or offsetting margin, and the date sits a fixed --kit-space-4 below the title. */
+/* Keep each source as a full-card link, but make the anchor's own measured hit area at least
+   44px high. A pseudo-element alone makes the card clickable while leaving its visible link
+   only a text-line tall target to accessibility and touch-target checks. The date stays below
+   the title with its regular spacing, even when the title wraps. */
 .site-page-citation-list li {
   position: relative;
   padding: var(--kit-space-12) var(--kit-space-16);
@@ -290,6 +367,18 @@
   color: var(--color-ink-muted);
   font-size: 15px;
   line-height: 1.5;
+}
+
+.site-page-citation-list li a {
+  display: flex;
+  align-items: center;
+  min-height: var(--kit-touch);
+}
+
+/* The full card is the interactive surface; show its full outline on keyboard focus. */
+.site-page-citation-list li:focus-within {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
 }
 
 .site-page-citation-list li a::after {
@@ -357,6 +446,8 @@
 .site-page-footer-links a {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
   min-height: var(--kit-touch);
   padding: 0 var(--kit-space-12);
   border-radius: var(--kit-radius-full);

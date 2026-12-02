@@ -22,7 +22,7 @@ import {
 } from '../data/types';
 
 import { MAX_STREAK_BONUS, computeNextStreak, evalAnswer, score } from '../engine/scoring';
-import { isQuestionSlide, isTerminalSlide, MAX_ORDER_STEPS, questionKind, validChoice } from '../engine/kinds';
+import { isQuestionSlide, isTerminalSlide, MAX_ORDER_STEPS, questionKind, validChoice, validateKindFields } from '../engine/kinds';
 import { UNREVEALED_PHASES, advance, back, isSetupPhase } from '../engine/state-machine';
 import { INTRO_LANDING_GRACE_MS, isIntroCountdownBeat, isIntroCountdownRunning, isWithin } from '../engine/intro-countdown';
 import { breakAlternatingPatterns } from '../engine/run-order';
@@ -295,6 +295,24 @@ function isRestorableSlide(value: unknown): value is SlideEntry {
     case 'myth-among-three': return textOptions(slide.statements, 3, 3) && keyedIndex(slide.mythIndex, slide.statements.length);
     case 'which-patient': return textOptions(slide.choices, 2, 6) && keyedIndex(slide.bestIndex, slide.choices.length);
     case 'order': return textOptions(slide.steps, 3, 6);
+    case 'sort': {
+      const sort = record(slide.sort);
+      return Boolean(sort && textOptions(sort.buckets, 2, 2) && Array.isArray(sort.items) && sort.items.length >= 4 && sort.items.length <= 6
+        && Array.from(sort.items).every((item: unknown) => {
+          const entry = record(item);
+          return entry && typeof entry.text === 'string' && entry.text.trim() && (entry.bucket === 0 || entry.bucket === 1);
+        }));
+    }
+    case 'match': return Array.isArray(slide.pairs) && slide.pairs.length >= 3 && slide.pairs.length <= 4
+      && Array.from(slide.pairs).every((pair: unknown) => {
+        const entry = record(pair);
+        return Boolean(entry && typeof entry.left === 'string' && entry.left.trim() && typeof entry.right === 'string' && entry.right.trim());
+      });
+    // Solo's thinking formats: the engine's own field check decides (engine/kinds.ts validateKindFields).
+    case 'spot':
+    case 'due':
+    case 'craft':
+      try { validateKindFields(slide as Partial<Question>); return true; } catch { return false; }
     case 'estimate': {
       const estimate = record(slide.estimate);
       return Boolean(estimate && Number.isFinite(estimate.value) && optionalText(estimate, ['unit'])

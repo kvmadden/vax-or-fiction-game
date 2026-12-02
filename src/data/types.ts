@@ -26,13 +26,89 @@
  * - 'estimate': Numeric estimate prompt with tolerance and target value.
  * - 'order': 3 to 6 clinical steps that must be arranged in sequence.
  * - 'which-patient': 2 to 4 clinical cases selecting the best candidate.
+ * - 'sort': 4 to 6 short items, each dropped into one of two labeled buckets (solo only).
+ * - 'match': 3 or 4 items, each paired with its partner (solo only).
+ * - 'spot': a short counter conversation where one pharmacist line is wrong; the player taps it (solo only).
+ * - 'due': 3 or 4 patient cards; the player taps every one due for a vaccine today, zero to all (solo only).
+ * - 'craft': a hesitant patient's line and 3 replies; the player picks the best one (solo only).
  */
 export type QuestionKind =
   | "binary"
   | "myth-among-three"
   | "estimate"
   | "order"
-  | "which-patient";
+  | "which-patient"
+  | "sort"
+  | "match"
+  | "spot"
+  | "due"
+  | "craft";
+
+/** For 'spot': one line of the counter conversation. */
+export interface SpotLine {
+  who: 'pharmacist' | 'patient';
+  text: string;
+}
+
+/** For 'spot': the conversation, which pharmacist line is wrong, and the line as it should have been said. */
+export interface SpotConfig {
+  lines: SpotLine[];
+  mistakeIndex: number;
+  correction: string;
+}
+
+/** For 'due': one patient card, whether they are due today, and the one-line reason. */
+export interface DuePatient {
+  name: string;
+  /** Age, the key condition and the vaccine history, in plain words. */
+  detail: string;
+  due: boolean;
+  reason: string;
+}
+
+/** For 'due': the vaccine asked about and the patient cards. */
+export interface DueConfig {
+  vaccine: string;
+  patients: DuePatient[];
+}
+
+/** For 'craft': one reply and what makes it work or fall flat. */
+export interface CraftResponse {
+  text: string;
+  why: string;
+}
+
+/** For 'craft': the patient's line, three replies and the best one. */
+export interface CraftConfig {
+  patientLine: string;
+  responses: CraftResponse[];
+  bestIndex: number;
+}
+
+/** Review metadata for new solo content: drafted by an agent, waiting on pharmacist review before merge. */
+export interface ContentReviewMeta {
+  draft: true;
+  author: 'claude';
+}
+
+/** For 'sort': the two bucket labels, and each item with the bucket (0 or 1) it belongs in. */
+export interface SortConfig {
+  buckets: [string, string];
+  items: { text: string; bucket: 0 | 1 }[];
+}
+
+/** For 'match': one pair, the left item and the partner it belongs with. */
+export interface MatchPair {
+  left: string;
+  right: string;
+}
+
+/**
+ * How solo plays a kind on the phone. 'swipe' plays a binary as a card swiped right for fact or left for fiction,
+ * 'slide' plays an estimate on a slider, and 'meter' (Myth meter) plays a percent estimate of how many US adults believe a
+ * myth on a 0 to 100 slider, backed by a published survey. The kind, its choice tokens and its scoring are unchanged.
+ */
+export type SoloPresentation = 'swipe' | 'slide' | 'meter';
 
 /**
  * Question kinds that resolve to a singular right/wrong verdict pad.
@@ -306,6 +382,20 @@ export interface Question {
    * For 'which-patient': index of the clinically optimal choice.
    */
   bestIndex?: number;
+  /** For 'sort': two buckets and the items to sort into them. */
+  sort?: SortConfig;
+  /** For 'match': three or four pairs, in their authored (correct) pairing. */
+  pairs?: MatchPair[];
+  /** Solo only: plays a binary as a swipe or an estimate as a slider (SoloPresentation). */
+  format?: SoloPresentation;
+  /** For 'spot': the conversation and its one wrong pharmacist line. */
+  spot?: SpotConfig;
+  /** For 'due': the vaccine and the patient cards. */
+  due?: DueConfig;
+  /** For 'craft': the patient's line and the replies. */
+  craft?: CraftConfig;
+  /** New solo content only: draft and author, so review tooling can find it. */
+  review?: ContentReviewMeta;
 }
 
 /**

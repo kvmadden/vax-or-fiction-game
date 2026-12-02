@@ -144,5 +144,11 @@
   --transition-instant: 100ms;
   --transition-quick: 180ms;
   --transition-smooth: 260ms;
+  /* Stickers and effects (2026-11-12): the two house angles every stamp, sticker, clip and paper sheet rests at, and the
+     shared timings their arrivals use. A long stamp word may lie flatter than the sticker tilt so it never covers a line. */
+  --sticker-tilt: -6deg;
+  --paper-tilt: -0.5deg;
+  --motion-stamp: 240ms;
+  --motion-slap: 520ms;
   --ease-standard: cubic-bezier(0.16, 1, 0.3, 1);
 }

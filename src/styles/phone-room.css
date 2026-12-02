@@ -1069,7 +1069,7 @@
 .phone-live-shell.room-frame .stamp-mark {
   /* A short word is stamped on at 6 degrees. A long one lies flatter, so its raised end never rises into the claim's last line over
      the reserve under it. The stamp's length comes from the screen (RevealStamp), and a drawn look sets its own tilt after this. */
-  --stamp-tilt: min(-1.5deg, calc(-6deg + (max(var(--look-stamp-len, 4), 5) - 5) * 0.7deg));
+  --stamp-tilt: min(-1.5deg, calc(var(--sticker-tilt, -6deg) + (max(var(--look-stamp-len, 4), 5) - 5) * 0.7deg));
   position: absolute;
   right: var(--kit-space-8);
   bottom: 0;
@@ -1085,7 +1085,7 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   transform: rotate(var(--stamp-tilt));
-  animation: stamp-mark-in 240ms var(--kit-ease) both;
+  animation: stamp-mark-in var(--motion-stamp, 240ms) var(--kit-ease) both;
 }
 
 .phone-live-shell.room-frame .stamp-mark[data-shape="mono"] {

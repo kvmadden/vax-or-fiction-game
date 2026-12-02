@@ -43,11 +43,19 @@ test('the linked join screen leads with the stacked wordmark above the name card
   const mark = html.indexOf('show-wordmark--stacked');
   const card = html.indexOf('class="phone-name-card"');
   assert.ok(mark !== -1 && card !== -1 && mark < card, 'stacked wordmark precedes the name card');
+  const headings = [...html.matchAll(/<h1\b[^>]*>/g)];
+  assert.equal(headings.length, 1, 'the linked join page has exactly one first-view h1');
+  assert.match(html, /<h1[^>]*class="phone-hero-mark"[^>]*aria-label="Vax or Fiction\?"/, 'existing hero mark is the heading');
+  assert.match(html, /<h2>What should we call you\?<\/h2>/, 'the name card retains its visible title at the next heading level');
 });
 
 test('a phone with no room in the address gets a plain code-entry screen that sends it to the room', async () => {
   const { PhoneJoin } = await import('../../src/phone/PhoneJoin');
   const html = renderToStaticMarkup(React.createElement(PhoneJoin, { initialRoomCode: '' }));
+  const headings = [...html.matchAll(/<h1\b[^>]*>/g)];
+  assert.equal(headings.length, 1, 'the code-entry page has exactly one h1');
+  assert.match(html, /<p class="phone-join-kicker"[^>]*>JOIN THE GAME<\/p>/, 'the kicker keeps its appearance without competing with the page heading');
+  assert.match(html, /<h1 class="phone-hero-mark"[^>]*aria-label="Vax or Fiction\?"/, 'the wordmark is the h1 on the code-entry page too');
   assert.match(html, /data-role="room-code-input"/);
   assert.doesNotMatch(html, /data-role="code-slot-0"/, 'no four-slot tiles');
   assert.doesNotMatch(html, /<button(?=[^>]*data-role="join-submit-btn")(?=[^>]*disabled)[^>]*>/, 'Join stays enabled; the code is checked on submit');

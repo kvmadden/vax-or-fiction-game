@@ -74,3 +74,39 @@
   font-size: 16px;
   font-weight: 600;
 }
+
+/* Control tokens (2026-11-13). Every small control a phone screen draws on top of the show, such as a format's chips,
+   cards, tiles and buttons, a reveal's step buttons and the verdict rows, reads these instead of the palette. Today's
+   values are the defaults here. Each look (src/looks/solo-looks.css) redefines the set once, so a control wears the
+   active look the way the question card and the answer choices do, and a format added later inherits it by using them.
+   --ctl-* is for words and lines ON a control surface. --bd-* is for what sits straight on the screen behind them, or
+   on the reveal's sheet, which Case file turns to paper. */
+:root {
+  --ctl-fill: var(--color-panel-navy);
+  --ctl-fill-soft: color-mix(in srgb, var(--color-ink) 8%, var(--color-panel-navy));
+  --ctl-ink: var(--color-ink);
+  --ctl-ink-dim: var(--color-ink-dim);
+  --ctl-line: var(--color-hairline);
+  --ctl-accent: var(--color-gold);
+  --ctl-on-accent: var(--color-stage-deep);
+  --ctl-true: var(--color-answer-true);
+  --ctl-false: var(--color-answer-false);
+  --ctl-blue: var(--color-accent-cobalt);
+  /* The words that name a side, held at 4.5 to 1 on the control fill. */
+  --ctl-true-ink: color-mix(in srgb, var(--color-answer-true) 45%, var(--color-light));
+  --ctl-false-ink: color-mix(in srgb, var(--color-answer-false) 45%, var(--color-light));
+  /* A list row (the order's steps) sits on the page as a faint film in Today and on the look's fill elsewhere. */
+  --ctl-row-fill: var(--color-film);
+  --ctl-row-line: var(--color-film-border);
+  /* The order's rank number sits on that faint film over the topic pattern, so Today keeps it at the muted ink that
+     clears AA there. Each look points it back at its own dim ink. */
+  --ctl-rank-ink: var(--color-ink-muted);
+  --ctl-lift: 0 0 0 transparent;
+  --bd-ink: var(--color-ink);
+  --bd-dim: var(--color-ink-dim);
+  --bd-line: var(--color-hairline);
+  --bd-accent: var(--color-gold);
+  --bd-ring: var(--color-stage-deep);
+  --bd-true-ink: color-mix(in srgb, var(--color-answer-true) 45%, var(--color-light));
+  --bd-false-ink: color-mix(in srgb, var(--color-answer-false) 45%, var(--color-light));
+}

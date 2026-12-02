@@ -111,7 +111,7 @@ test('item 23: once registered the bar carries the classic compact stacked mark 
   const { PhoneBackdrop } = await import('../../src/phone/PhoneBackdrop');
   assert.match(renderToStaticMarkup(React.createElement(PhoneBackdrop, { scrim: 'stage' })), /data-role="phone-backdrop" data-scrim="stage"/);
   const suite = fs.readFileSync(new URL('../../src/phone/PhoneSuite.tsx', import.meta.url), 'utf8');
-  assert.match(suite, /backdrop=\{<PhoneBackdrop scrim=\{registered \? 'stage' : 'join'\} \/>\}/, 'one backdrop under every live state, scrimmed deeper once in');
+  assert.match(suite, /backdrop=\{<PhoneBackdrop scrim=\{registered \? 'stage' : 'join'\} soloBeams=\{solo\} \/>\}/, 'one backdrop under every live state, with solo-only reveal lights and the same registered scrim');
   assert.match(suite, /brandMark=\{registered \? 'stacked' : 'none'\}/);
   const layout = renderToStaticMarkup(React.createElement(PhoneLayout, { className: 'phone-live-shell', backdrop: React.createElement('i', { 'data-probe': 'backdrop' }), showWakeLockIndicator: false, showFooter: false }, React.createElement('p', null, 'x')));
   assert.ok(layout.indexOf('data-probe="backdrop"') < layout.indexOf('data-role="phone-header"'), 'the backdrop renders under the bar, outside the content column');
@@ -318,8 +318,9 @@ test('art removal retains token gradients, both phone scrims and independent sho
   const entry = renderToStaticMarkup(React.createElement(Entry, { onHost: () => {}, onJoin: () => {} }));
   assert.doesNotMatch(entry, /<(?:picture|source|img|image)\b|(?:src|srcSet)=/);
   assert.match(entry, /show-wordmark/);
-  assert.match(entry, /data-role="entry-kicker"/);
-  assert.match(entry, /What&#x27;s your best prediction\?|What's your best prediction\?/);
+  // 11/12 Kevin: the landing drops the prediction kicker so it reads calmer.
+  assert.doesNotMatch(entry, /data-role="entry-kicker"/);
+  assert.doesNotMatch(entry, /best prediction/);
   assert.match(entry, /Talk it through\.<br\/>Let the evidence surprise you\./);
   assert.match(entry, /<svg\b/, 'the wordmark foreground SVG remains');
   assert.match(entry, />Join a game<.*>Host a game</);

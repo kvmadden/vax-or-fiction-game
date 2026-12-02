@@ -3,8 +3,10 @@
 // record stays COVID-free. This guard fails when a COVID term shows up anywhere else.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { SOLO_DECKS, SOLO_TOPICS } from '../../src/data/decks/topics/index.ts';
+import { SOLO_CONVERSIONS } from '../../src/data/decks/topics/conversions.ts';
+import { SOLO_ADDITIONS } from '../../src/data/decks/topics/additions.ts';
 import { flagshipDeck } from '../../src/data/decks/flagship.ts';
 import { vaxOrFictionDeck } from '../../src/data/decks/vax-or-fiction.ts';
 import type { Deck } from '../../src/data/types.ts';
@@ -58,7 +60,7 @@ test('no deck title, description or unused citation mentions COVID outside the b
   assert.deepEqual(offenders, []);
 });
 
-test('solo topics other than The big picture list no COVID question, and the bank carries none either', async () => {
+test('solo topics other than The big picture list no COVID question, and the bank and review sheet carry none either', async () => {
   const decks = await loadDecks();
   assert.ok(SOLO_TOPICS.length >= 10, 'the topic list was read');
   for (const topic of SOLO_TOPICS) {
@@ -78,5 +80,25 @@ test('solo topics other than The big picture list no COVID question, and the ban
       if (COVID.test(JSON.stringify(record)) && !allowed.has(record.bankId)) offenders.push(record.bankId);
     }
   }
+  // The pharmacist review sheet is unlisted and stays in the development repository, so the public copy has no sheet to sweep.
+  const SHEET = 'public/clinical-review/questions.json';
+  if (existsSync(SHEET)) {
+    const sheet = JSON.parse(readFileSync(SHEET, 'utf8')) as { id: string }[];
+    assert.ok(sheet.length >= 100, 'the review sheet was read');
+    for (const item of sheet) {
+      if (COVID.test(JSON.stringify(item)) && !allowed.has(item.id)) offenders.push(`sheet:${item.id}`);
+    }
+  }
   assert.deepEqual(offenders, []);
+  // Solo-only layers: format conversions and added items. A source quote kept for the reviewer (`support`) is not
+  // player text, so only the question itself is swept.
+  assert.ok(SOLO_CONVERSIONS.length >= 20 && SOLO_ADDITIONS.length >= 5, 'the solo-only layers were read');
+  for (const conversion of SOLO_CONVERSIONS) {
+    if (conversion.topic === ALLOWED_TOPIC) continue;
+    assert.equal(COVID.test(JSON.stringify(conversion)), false, `conversion of ${conversion.derivedFrom} carries COVID content`);
+  }
+  for (const addition of SOLO_ADDITIONS) {
+    if (addition.topic === ALLOWED_TOPIC) continue;
+    assert.equal(COVID.test(JSON.stringify(addition.question)), false, `addition ${addition.question.id} carries COVID content`);
+  }
 });

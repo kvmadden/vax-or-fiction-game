@@ -8,6 +8,7 @@ import { ShowWordmark } from "../components/show/ShowWordmark";
 import { triggerTactileFeedback } from "./phone-vote-utils";
 import { tapUi } from "../engine/audio-cues";
 import { SCREEN_FADE_EASE, SCREEN_FADE_S } from "../ui/screen-fade";
+import { inViewTransition } from "../ui/view-transition";
 
 export type { UseWakeLockOptions, UseWakeLockResult };
 
@@ -606,7 +607,10 @@ export const PhoneLayout: React.FC<PhoneLayoutProps> = React.memo(({
         key={scrollResetKey ?? 'static'}
         data-role="phone-content"
         className="phone-app-content phone-scroll-body"
-        initial={isFirstScreen || shouldReduceMotion ? false : { opacity: 0 }}
+        // Motion pass (2026-11-12): inside a solo view transition the browser already moves the screen
+        // (src/styles/view-transitions.css), so this crossfade stands down. A rise was tried here as well, and on a throttled
+        // phone it cost more than it gave, so the fallback stays a plain crossfade.
+        initial={isFirstScreen || shouldReduceMotion || inViewTransition() ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: shouldReduceMotion ? 0 : SCREEN_FADE_S, ease: SCREEN_FADE_EASE }}
         style={{

@@ -23,27 +23,61 @@
 .entry-screen-hero .entry-actions { animation-delay: 220ms; }
 
 .entry-footer {
+  --entry-footer-gap: var(--kit-space-4);
   position: relative;
   z-index: 3;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: var(--kit-space-4);
+  gap: var(--entry-footer-gap);
   animation: site-page-reveal 620ms var(--ease-standard) 300ms both;
 }
 
 .entry-footer a {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
   min-height: var(--kit-touch);
   padding: 0 var(--kit-space-12);
   border-radius: var(--kit-radius-full);
-  color: var(--color-ink-dim);
+  /* Brighter letters inside the same 44px tap target. */
+  color: var(--color-ink);
   font-family: var(--kit-font-mono);
-  font-size: 12px;
+  font-size: 14px;
   letter-spacing: 0.04em;
   text-decoration: none;
   transition: color 180ms ease, background-color 180ms ease;
+}
+
+.entry-footer a {
+  position: relative;
+}
+
+/* 11/12 Kevin: soft divider dots between site links, everywhere the About / Disclaimer / Privacy /
+   Terms / Credits row appears: the landing footer and the site-page header nav. One rule, so the two
+   rows can never drift apart. Centered in each row's gap, decorative only. */
+.site-page-nav-links {
+  --link-row-gap: var(--kit-space-4);
+}
+
+.site-page-nav-links a {
+  position: relative;
+}
+
+.entry-footer a + a::before,
+.site-page-nav-links a + a::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: calc(var(--link-row-gap, var(--entry-footer-gap)) / -2);
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background-color: currentColor;
+  opacity: 0.45;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
 
 .entry-footer a:hover,
@@ -52,14 +86,26 @@
   background-color: var(--color-glass);
 }
 
+/* Tablet nav stays a single, intentional row. At this width all five labels fit,
+   with touch target height unchanged; phones can still form two balanced rows. */
+@media (min-width: 720px) and (max-width: 1199px) {
+  .entry-footer {
+    flex-wrap: nowrap;
+    --entry-footer-gap: var(--kit-space-8);
+    gap: var(--entry-footer-gap);
+  }
+
+}
+
 /* Phone widths only. At 390 and 430 the five links used to wrap four over one, leaving Credits alone on a
    second centered line. From 390 wide they fit on one line at 12px with every target 46px or wider, so they sit on
-   one line. Wrapping stays allowed, so enlarged system text wraps instead of running off the side. Narrower, they do
+   one line. The row still wraps between intact links when text is enlarged. Narrower, they do
    not fit, so they sit as two balanced rows, three over two: a zero-height breaker takes a whole line after the
    third link. */
 @media (max-width: 479px) {
   .entry-footer {
-    gap: var(--kit-space-8);
+    --entry-footer-gap: var(--kit-space-8);
+    gap: var(--entry-footer-gap);
   }
 
   .entry-footer a {
@@ -70,7 +116,13 @@
 @media (max-width: 389px) {
   .entry-footer {
     flex-wrap: wrap;
-    gap: 0 var(--kit-space-4);
+    --entry-footer-gap: var(--kit-space-4);
+    gap: 0 var(--entry-footer-gap);
+  }
+
+  /* The fourth link starts the second row, so it gets no leading dot. */
+  .entry-footer a:nth-child(4)::before {
+    content: none;
   }
 
   .entry-footer::after {
@@ -95,5 +147,39 @@
   .entry-screen-hero .entry-actions,
   .entry-footer {
     animation: none;
+  }
+}
+
+/* 11/12 Kevin: his name on the landing, quiet and below the site links. Same fine-print voice as the
+   site-page footer ("Made by Kevin Madden, PharmD."), so the credit reads the same everywhere. */
+.entry-credit {
+  position: relative;
+  z-index: 3;
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+  animation: site-page-reveal 620ms var(--ease-standard) 340ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entry-credit { animation: none; }
+}
+
+/* The credit rides with the site links as one footer block, so it adds one short line, not a new
+   gap in the landing's column (the landing must still fit one screen at 375x667). */
+.entry-footer-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
+/* Short phones (375x667): win back the credit's line from the space above the footer block. */
+@media (max-height: 700px) {
+  .entry-footer-wrap {
+    margin-top: calc(-1 * var(--kit-space-12));
   }
 }

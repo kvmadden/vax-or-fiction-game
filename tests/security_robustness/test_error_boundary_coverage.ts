@@ -43,9 +43,21 @@ test('ErrorBoundary renders its recovery surface from an actual captured state',
   boundary.state = ErrorBoundary.getDerivedStateFromError(new Error('synthetic root failure')) as typeof boundary.state;
   const html = renderToStaticMarkup(boundary.render() as React.ReactElement);
   assert.match(html, /Something went wrong\./);
-  assert.match(html, /synthetic root failure/);
+  assert.match(html, /This screen could not load\. Reload the page to try again\./);
+  assert.doesNotMatch(html, /synthetic root failure/);
   assert.match(html, /Reload the page/);
   assert.doesNotMatch(html, />child</);
+});
+
+test('ErrorBoundary hides failed chunk URLs from its player-facing recovery message', () => {
+  const boundary = new ErrorBoundary({ children: React.createElement('div', null, 'child') });
+  boundary.state = ErrorBoundary.getDerivedStateFromError(
+    new Error('Failed to fetch dynamically imported module: https://example.test/assets/SoloSuite-123.js'),
+  ) as typeof boundary.state;
+  const html = renderToStaticMarkup(boundary.render() as React.ReactElement);
+  assert.match(html, /This screen could not load/);
+  assert.match(html, /Reload the page/);
+  assert.doesNotMatch(html, /Failed to fetch|example\.test|SoloSuite-123/);
 });
 
 test('ErrorBoundary derives a clean state when its reset key changes', () => {

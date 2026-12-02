@@ -14,6 +14,8 @@ import { vaxOrFictionDeck } from '../src/data/decks/vax-or-fiction.ts';
 import { flagshipDeck } from '../src/data/decks/flagship.ts';
 import { SOLO_DECKS } from '../src/data/decks/topics/index.ts';
 import { SOLO_THEMES } from '../src/data/decks/topics/themes.ts';
+import { SOLO_CONVERSIONS } from '../src/data/decks/topics/conversions.ts';
+import { SOLO_ADDITIONS } from '../src/data/decks/topics/additions.ts';
 import { PATTERN_FAMILIES, stemKey } from '../src/looks/patterns/families.ts';
 
 /** The solo topic each family stands for. Every topic has one. */
@@ -51,7 +53,8 @@ export const OVERRIDES = {
   // Several vaccines at one visit, from the RSV deck.
   'rsv:q8': 'one-visit',
   // The offer deck. Owner, 2026-10-02: every offer question takes the family of its subject, not the deck's What to
-  // say, for the whole deck. The pregnancy ones sit with newborns above. The general ones (q11 putting it off, q16 a late second dose) keep What to say.
+  // say, for the whole deck. The pregnancy ones sit with newborns above. The general ones (q11 putting it off, q16 a late
+  // second dose) keep What to say.
   'art-of-the-offer:q1': 'one-visit', 'art-of-the-offer:q2': 'one-visit',
   'art-of-the-offer:q4': 'one-visit', 'art-of-the-offer:q5': 'one-visit', 'art-of-the-offer:q6': 'one-visit',
   'art-of-the-offer:q7': 'egg', 'art-of-the-offer:q12': 'flu', 'art-of-the-offer:q18': 'hepatitis-b',
@@ -69,6 +72,9 @@ export async function loadDecks() {
   for (const [id, load] of Object.entries(SOLO_DECKS)) if (!decks[id]) decks[id] = await load();
   return decks;
 }
+
+/** The deck ids deriveIndex gives solo conversions and additions, which come after every deck question. */
+export const SOLO_DECK_IDS = new Set(['solo', 'solo-new']);
 
 const squash = (text) => String(text).toLowerCase().replace(/\s+/g, ' ').trim();
 
@@ -98,6 +104,19 @@ export function deriveIndex(decks) {
       pending.push({ key, deck: deckId, id: question.id, topic: question.topic ?? '', statement: String(question.statement).trim(), family, via });
     }
   }
+  // Solo plays format conversions (conversions.ts) under a new stem and new items (additions.ts) that live in no deck.
+  // A solo round plans its backgrounds by stem, so each needs a family too: a conversion takes the family of the item it
+  // was made from, and an addition takes the family of its solo topic.
+  for (const conversion of SOLO_CONVERSIONS) {
+    const source = pending.find((row) => row.key === conversion.derivedFrom);
+    if (!source) { problems.push(`conversion of ${conversion.derivedFrom} matches no question`); continue; }
+    const key = `solo:${conversion.derivedFrom}`;
+    pending.push({ key, deck: 'solo', id: conversion.derivedFrom, topic: conversion.topic, statement: String(conversion.fields.statement).trim(), family: source.family, via: `converted from ${conversion.derivedFrom}` });
+  }
+  for (const addition of SOLO_ADDITIONS) {
+    const key = `solo-new:${addition.question.id}`;
+    pending.push({ key, deck: 'solo-new', id: addition.question.id, topic: addition.topic, statement: String(addition.question.statement).trim(), family: THEME_FAMILY[addition.topic], via: `solo addition in ${addition.topic}` });
+  }
   // A question two decks share is listed once in the solo topics, so a question with no topic of its own takes the
   // family of the question with the same stem.
   const rows = [];
@@ -124,6 +143,9 @@ export function deriveIndex(decks) {
     const prior = byKey.get(hash);
     if (!prior) { byKey.set(hash, { statement: row.statement, family: row.family, keys: [row.key] }); continue; }
     if (squash(prior.statement) !== squash(row.statement)) problems.push(`fingerprint collision ${hash}: ${prior.keys[0]} and ${row.key}`);
+    // A solo stem can be generic ("Which reply works best?") and shared across topics. Deck rows come first, so a deck's
+    // family stands, and a solo row whose stem is already placed draws that family's tiles.
+    if (prior.family !== row.family && SOLO_DECK_IDS.has(row.deck)) { row.family = prior.family; row.via = `${row.via}, stem shared with ${prior.keys[0]}`; }
     if (prior.family !== row.family) problems.push(`stem ${hash} sits in two families: ${prior.keys.join(',')} is ${prior.family} and ${row.key} is ${row.family}`);
     prior.keys.push(row.key);
   }

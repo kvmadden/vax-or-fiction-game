@@ -4,8 +4,9 @@ import { lookFlag, readRememberedLook, rememberLook, resolveHostLook, type LookI
 import { patternFlag, readRememberedPatterns, rememberPatterns, resolveHostPatterns } from "./patterns/pattern-setting";
 
 /**
- * The look the host page shows, whether topic patterns draw behind its questions, and the picks the host makes in
- * setup. Each starts from its URL flag, then what this device remembered, then its default (Today, and patterns on).
+ * The look this device wears, whether topic patterns draw behind its questions, and the picks made on the landing
+ * screen's look control and in host setup (one remembered pick for the whole site, 2026-11-12). Every page but a room
+ * phone reads its look from here: the landing screen, solo play, the site pages and the host page. Each starts from its URL flag, then what this device remembered, then its default (Today, and patterns on).
  * `pick` and `setPatterns` apply at once and remember the choice for the next game on this device. A flag is only ever
  * a starting point, so it is never written to the device.
  */

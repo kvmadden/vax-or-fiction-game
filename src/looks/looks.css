@@ -47,6 +47,12 @@
   overflow: visible;
 }
 
+/* The bottom edge of a phone's set: a short drawing pinned to the bottom of the screen, so it shows on any phone height. */
+.look-art.look-art--foot {
+  inset: auto 0 0 0;
+  height: 64px;
+}
+
 /* A picture fills its slot edge to edge, anchored to the top, so a taller or wider screen crops the
    bottom and the sides first. */
 .look-slot__picture {
@@ -333,7 +339,7 @@
      last line. 1.5 degrees is the flattest a stamp lies, so the tilt takes min(): the formula's steeper turn for a short
      word, and the floor for a long one. A look tunes the three numbers (Case file slaps at 8 and lies at 2) rather than the
      tilt itself, because this rule outranks a look's own stamp rule. */
-  --look-stamp-tilt: min(var(--look-stamp-floor, -1.5deg), calc(var(--look-stamp-slap, -6deg) + (var(--look-stamp-len, 4) - 4) * var(--look-stamp-ease, 0.45deg)));
+  --look-stamp-tilt: min(var(--look-stamp-floor, -1.5deg), calc(var(--look-stamp-slap, var(--sticker-tilt, -6deg)) + (var(--look-stamp-len, 4) - 4) * var(--look-stamp-ease, 0.45deg)));
   max-width: 70cqw;
   font-size: min(var(--phone-stamp-word), calc((70cqw - var(--kit-space-48)) / var(--look-stamp-len, 4) / var(--look-stamp-em)));
   white-space: nowrap;
@@ -486,4 +492,37 @@
   :root[data-look-art-phone="ai"] .phone-live-shell .podium-close__kicker {
     background: var(--color-stage-deep);
   }
+}
+
+/* ---- The landing screen and the site pages (2026-11-12) ------------------------------------------
+   Both wear this device's look with the phone's own drawn set behind them (LookPageArt), so the landing screen
+   reads the same as the solo and room screens it leads to. The set takes the place of Today's cones and lights,
+   and the phone's join scrim sits over it so every word on the page keeps its contrast. */
+.look-page-art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.site-page > .look-page-art {
+  position: fixed;
+  z-index: -1;
+}
+
+/* A site page is long reading at 16px, so its scrim holds the set back as deep as a phone's question screen does. */
+:root[data-look]:not([data-look="today"]) .site-page > .look-page-art::after {
+  background: color-mix(in srgb, var(--color-stage-deep) 86%, transparent);
+}
+
+:root[data-look]:not([data-look="today"]) .look-page-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-stage-deep) 74%, transparent) 0%, color-mix(in srgb, var(--color-stage-deep) 46%, transparent) 42%, color-mix(in srgb, var(--color-stage-deep) 18%, transparent) 100%);
+}
+
+:root[data-look]:not([data-look="today"]) :is(.entry-stage, .site-page) > :is(.stage-cones, .show-lights) {
+  display: none;
 }

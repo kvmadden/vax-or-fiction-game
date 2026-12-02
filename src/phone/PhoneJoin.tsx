@@ -221,7 +221,7 @@ const PhoneJoinComponent: React.FC<PhoneJoinProps> = React.memo(({
         }}
       >
         {/* The hero is the one mark on this screen (critique item 23); the app bar carries none until Join. */}
-        <div className="phone-hero-mark" data-role="phone-branding" data-mark="hero"><ShowWordmark stacked /></div>
+        <h1 className="phone-hero-mark" data-role="phone-branding" data-mark="hero" aria-label="Vax or Fiction?"><ShowWordmark stacked /></h1>
         {(!compactViewport || compactJoinPage === 'form') ? <p className="phone-join-lyric" data-role="join-walkin-lyric">{WALKIN_JOIN_LINE}</p> : null}
         {activeError && (
           <motion.div
@@ -238,7 +238,7 @@ const PhoneJoinComponent: React.FC<PhoneJoinProps> = React.memo(({
           </motion.div>
         )}
         {(!compactViewport || compactJoinPage === 'form') && <form className="phone-name-card" onSubmit={handleSubmit} noValidate>
-          <h1>What should we call you?</h1>
+          <h2>What should we call you?</h2>
           <p>
             Your name can show on the big screen.
           </p>
@@ -290,7 +290,7 @@ const PhoneJoinComponent: React.FC<PhoneJoinProps> = React.memo(({
             <li><span aria-hidden="true">1</span>Watch the big screen. Each question shows up here the moment it opens.</li>
             <li><span aria-hidden="true">2</span>Tap your answer on this device. Nothing to install, no sign-in.</li>
           </ol>
-          {compactViewport && <button type="button" data-action="return-to-join-form" onClick={returnToJoinForm}>Back to join</button>}
+          {compactViewport && <button type="button" data-action="return-to-join-form" onClick={returnToJoinForm}>Edit name</button>}
         </section>}
         {compactViewport && compactJoinPage === 'form' && <button type="button" data-action="show-join-next" className="phone-join-continue" onClick={() => { tapUi(); triggerTactileFeedback(); setCompactJoinPage('next'); }}>What happens next</button>}
       </div>
@@ -323,7 +323,7 @@ const PhoneJoinComponent: React.FC<PhoneJoinProps> = React.memo(({
       style={{ touchAction: "manipulation", overscrollBehaviorY: "contain", color: "var(--color-ink)", fontFamily: "var(--kit-font-sans)", ...style }}
     >
       <p className="phone-join-kicker" data-role="join-header">JOIN THE GAME</p>
-      <div className="phone-hero-mark" data-role="phone-branding" data-mark="hero"><ShowWordmark stacked /></div>
+      <h1 className="phone-hero-mark" data-role="phone-branding" data-mark="hero" aria-label="Vax or Fiction?"><ShowWordmark stacked /></h1>
       <p className="phone-join-lyric" data-role="join-walkin-lyric">{WALKIN_JOIN_LINE}</p>
       {activeError && (
         <motion.div className="phone-join-source__error" role="alert" id="join-error-banner" data-role="join-error-banner" initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: shouldReduceMotion ? 0 : SCREEN_FADE_S, ease: SCREEN_FADE_EASE }}>

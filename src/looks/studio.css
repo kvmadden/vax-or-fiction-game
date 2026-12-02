@@ -249,9 +249,9 @@
 :root[data-look="studio"] .question-shell .question-show-frame :is(.answer-rail:not(.order-rail), .estimate-answer-rail__options) > .answer-slot:nth-child(n + 5) .answer-bar { animation-delay: 600ms; }
 
 @keyframes studio-podium-on {
-  0% { filter: brightness(0.35); }
-  60% { filter: brightness(1.25); }
-  100% { filter: none; }
+  /* Opacity only (2026-11-12): a brightness filter on a whole podium repainted the big layer every frame. */
+  0% { opacity: 0.35; }
+  100% { opacity: 1; }
 }
 
 /* The stem keeps its words and its gold emphasis. */
@@ -373,8 +373,9 @@
 }
 
 @keyframes studio-frame-flash {
-  0% { filter: none; }
-  50% { filter: brightness(1.35); }
+  /* The bulbs blink by opacity, which the compositor runs, instead of a brightness filter repainting the frame. */
+  0% { opacity: 1; }
+  50% { opacity: 0.6; }
 }
 
 :root[data-look="studio"] .question-flow[data-format='widescreen'] .question-result:is([data-kind="binary"], [data-kind="estimate"]) .question-result-answer {

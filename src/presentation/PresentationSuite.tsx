@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useGameStore } from '../store/game-store';
 import { isSetupPhase } from '../engine/state-machine';
 import { ScaledStage } from '../components/ScaledStage';
@@ -26,6 +26,10 @@ import { remoteControllerUrl, remoteKeyForRoom, ROOM_CURATED15_TIMER_SECONDS } f
 import { SCREEN_FADE_S } from '../ui/screen-fade';
 import { useHostLook } from '../looks/host-look';
 import { LookRoot } from '../looks/LookRoot';
+import { useDebriefOpen } from '../debrief/debrief-open';
+
+// The facilitator debrief loads only when the host opens it from the closing screen (frontline readiness, 2026-11-13).
+const LiveDebrief = lazy(() => import('../debrief/LiveDebrief'));
 
 const dataProvider = new OfflineProvider();
 
@@ -184,6 +188,7 @@ export const PresentationSuite: React.FC<PresentationSuiteProps> = ({ roomId = '
     key: remoteKey,
     onPaired: setRemotePaired,
   });
+  const debriefOpen = useDebriefOpen((state) => state.open);
   const archivedClosingKey = useRef<string | null>(null);
   useEffect(() => {
     if (gamePhase !== 'closing' || venue === 'offline') return;
@@ -205,6 +210,14 @@ export const PresentationSuite: React.FC<PresentationSuiteProps> = ({ roomId = '
     }).catch(() => {
       /* Closing still plays if the archive write fails. */
     });
+    // Anonymous per-question counts (supabase/migrations/20261113160000_vof_room_question_results.sql). Dormant until
+    // VITE_ROOM_RESULTS_REPORTING is "true", which waits on the VOF-72 Privacy page change and the applied migration.
+    if (import.meta.env.VITE_ROOM_RESULTS_REPORTING === 'true') {
+      const deckId = String(state.selectedDeckId ?? state.deckId ?? 'vax-or-fiction');
+      void import('../debrief/report-room-results')
+        .then(({ reportClosedRoom }) => reportClosedRoom(roomId, deckId, state.run, state.roomStats?.questions))
+        .catch(() => { /* Never interrupts the closing. */ });
+    }
   }, [gamePhase, roomId, venue]);
   const openingScreenProps = setup
     ? {
@@ -269,6 +282,7 @@ export const PresentationSuite: React.FC<PresentationSuiteProps> = ({ roomId = '
       {!setup && <HUD />}
       <Keyboard />
       <RestartRunModal />
+      {debriefOpen ? <Suspense fallback={null}><LiveDebrief /></Suspense> : null}
       <AudioPlayer />
       </RoomContext.Provider>
     </DeckLoaderContext.Provider>

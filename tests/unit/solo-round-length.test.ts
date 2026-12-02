@@ -66,11 +66,21 @@ test('the topic list prints each count the dealer gives, and nothing before they
   assert.ok(errorAlert > disclosure && errorAlert < topicList, 'topic load failure is announced before the long choice list');
   assert.match(source, /if \(error\) errorRef\.current\?\.focus\(\)/, 'a failure is focused so the scroller reveals the alert');
   assert.match(source, /<summary>How points work<\/summary>/);
-  assert.match(source, /\{error \? <div className="solo-topics__recovery">/, 'reload recovery is only offered after a failed topic load');
-  assert.match(source, /<button type="button" className="solo-topics__reload" onClick=\{\(\) => window\.location\.reload\(\)\}>Reload the page<\/button>/, 'the recovery control actually reloads to retry failed dynamic imports');
-  assert.match(readFileSync('src/solo/SoloSuite.tsx', 'utf8'), /Check your connection, then reload the page\./, 'the error instructions match the recovery action');
+  const scoringText = source.match(/<p className="solo-topics__how">([^<]+)<\/p>/)?.[1];
+  assert.ok(scoringText && scoringText.length < 100, 'scoring help is short enough to scan');
+  assert.match(scoringText, /3 in a row: \+50/);
+  assert.match(scoringText, /Every 5 in a row: \+100/);
+  assert.match(scoringText, /Misses: 0/);
   assert.match(source, /<ul className="solo-topics__points" aria-label="How points work">/, 'the original score table is retained');
   const css = readFileSync('src/styles/solo.css', 'utf8');
   assert.match(css, /\.solo-topics__scoring > summary \{[^}]*min-height: var\(--kit-space-48\)/s, 'the disclosure has a full-size keyboard/touch target');
-  assert.match(css, /\.solo-topics__reload \{[^}]*min-height: var\(--kit-space-48\)/s, 'reload remains a full-size touch target');
+  assert.match(css, /\.solo-topics__retry \{[^}]*min-height: var\(--kit-space-48\)/s, 'Try again remains a full-size touch target');
+});
+
+// An M1 phone review caught the topic name pressed against the progress line.
+// The short-phone fit may tighten the gap, but must not erase it.
+test('solo header separates topic from the progress line on regular and short phones', () => {
+  const css = readFileSync('src/styles/solo.css', 'utf8');
+  assert.match(css, /\.solo-header \{[^}]*row-gap: var\(--kit-space-8\);/s, 'regular phone header has distinct topic spacing');
+  assert.match(css, /@media \(max-height: 600px\) \{[\s\S]*?\.phone-live-shell\.solo-shell \.solo-header \{\s*row-gap: var\(--kit-space-4\);/s, 'short phones keep at least a small gap');
 });

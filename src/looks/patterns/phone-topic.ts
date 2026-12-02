@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 
 /**
  * The live question's stem on the phone, for the topic pattern in the shared backdrop. The phone's screens know
@@ -24,7 +24,9 @@ function subscribe(listener: () => void): () => void {
 
 /** Called by the phone's screens with the live question's statement, or null between questions. */
 export function usePublishPhoneTopic(statement: string | null): void {
-  useEffect(() => {
+  // Before paint, so the pattern layer mounts on the very frame the question does and its art is there on that frame, instead of
+  // arriving a render after the words (backgrounds pass, 2026-11-13).
+  useLayoutEffect(() => {
     publishPhoneTopic(statement);
   }, [statement]);
   useEffect(() => () => publishPhoneTopic(null), []);

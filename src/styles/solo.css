@@ -1,5 +1,16 @@
 /* Solo play (VOF-44): the topic picker and the one control bar under the phone screens, phone-style on every screen. */
 
+/* The phone header is outside the scrolling topic picker. Fade the last 16px of a
+   scrolling row into the backdrop instead of shearing it against that header.
+   The initial heading starts below the scroll viewport's padding, clear of the fade.
+   Scope this to the topic picker so answers, takeaways and source links stay crisp. */
+@media (max-width: 767px) {
+  .phone-live-shell.solo-shell .phone-app-content:has(> .solo-topics) {
+    -webkit-mask-image: linear-gradient(to bottom, transparent, black 16px);
+    mask-image: linear-gradient(to bottom, transparent, black 16px);
+  }
+}
+
 .solo-topics {
   display: flex;
   flex-direction: column;
@@ -31,6 +42,7 @@
   font-size: 28px;
   font-weight: 700;
   line-height: 1.15;
+  text-wrap: balance;
 }
 
 /* Topic choice is the first job. Keep the complete rules available without letting
@@ -71,14 +83,10 @@
   color: var(--color-ink-muted);
   font-size: 16px;
   line-height: 1.45;
+  text-wrap: pretty;
 }
 
-.solo-topics__recovery {
-  display: grid;
-  gap: var(--kit-space-12);
-}
-
-.solo-topics__error {
+.solo-topics__error-wrap {
   margin: 0;
   padding: var(--kit-space-12) var(--kit-space-16);
   border: 1px solid var(--color-film-border);
@@ -88,32 +96,37 @@
   color: var(--color-ink);
   font-weight: 600;
   line-height: 1.45;
+  display: grid;
+  justify-items: start;
+  gap: var(--kit-space-12);
 }
 
-/* A topic failure takes focus so it scrolls into view; make that focus visible, too. */
-.solo-topics__error:focus {
-  outline: 2px solid var(--color-accent-teal);
-  outline-offset: 2px;
+.solo-topics__error {
+  margin: 0;
 }
 
-.solo-topics__reload {
-  justify-self: start;
+/* A failed import can stay cached until a new page. Let the player reload without
+   losing the rest of the picker, and keep recovery comfortable on touch screens. */
+.solo-topics__retry {
+  min-width: 120px;
   min-height: var(--kit-space-48);
   padding: var(--kit-space-12) var(--kit-space-16);
-  border: 1px solid var(--color-film-border);
+  border: 1px solid var(--color-gold);
   border-radius: var(--kit-radius-12);
-  background: var(--color-film);
+  background: color-mix(in srgb, var(--color-gold) 16%, var(--color-film));
   color: var(--color-ink);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
 }
 
-.solo-topics__reload:hover {
-  border-color: var(--color-gold);
+.solo-topics__retry:hover {
+  background: color-mix(in srgb, var(--color-gold) 26%, var(--color-film));
 }
 
-.solo-topics__reload:focus-visible {
+/* A topic failure takes focus so it scrolls into view; make that focus visible, too. */
+.solo-topics__error:focus,
+.solo-topics__retry:focus-visible {
   outline: 2px solid var(--color-accent-teal);
   outline-offset: 2px;
 }
@@ -210,32 +223,50 @@
   outline-offset: 2px;
 }
 
-/* Solo's header: the topic being played, and the way back to the topics. */
+/* Solo's header: the pace readout and the round count on one row, the topic being played on a row of its own, and the
+   way back to the topics. The topic gets its own row because the longest name ("Tetanus and whooping cough") is wider
+   than the room left beside the readout on any phone, and a name read as "Stre Tetanus..." helps nobody. From 430px
+   the way back spans both rows, so the header grows by a few pixels instead of a whole row. */
 .solo-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto var(--kit-touch) var(--kit-touch);
+  grid-template-areas:
+    'pace count sound leave'
+    'topic topic topic topic';
   align-items: center;
-  gap: var(--kit-space-8);
+  column-gap: var(--kit-space-4);
+  /* Keep the topic distinct from the progress row on phones. */
+  row-gap: var(--kit-space-8);
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.solo-header__pace {
+  grid-area: pace;
+  display: flex;
   min-width: 0;
 }
 
 .solo-header__topic {
+  grid-area: topic;
   min-width: 0;
-  overflow: hidden;
   color: var(--color-ink-muted);
   font-family: var(--kit-font-sans);
   font-size: 16px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
+  overflow-wrap: break-word;
 }
 
 .solo-header__leave {
+  grid-area: leave;
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: var(--kit-space-48);
-  height: var(--kit-space-48);
+  width: var(--kit-touch);
+  height: var(--kit-touch);
   border: 1px solid var(--color-film-border);
   border-radius: var(--kit-radius-full);
   background-color: var(--color-film);
@@ -248,10 +279,11 @@
   color: var(--color-gold);
 }
 
-/* Where the round stands, beside the topic. Solo has no stage to count it (2026-09-15, a solo-only exception
+/* Where the round stands, beside the pace readout. Solo has no stage to count it (Kevin, 2026-09-15, a solo-only exception
    to VOF-05). */
 .solo-header__progress {
-  flex: 0 0 auto;
+  grid-area: count;
+  justify-self: end;
   color: var(--color-ink);
   font-family: var(--kit-font-sans);
   font-size: 16px;
@@ -260,14 +292,32 @@
   white-space: nowrap;
 }
 
-.solo-header__progress::before {
-  content: '·';
-  content: '·' / '';
-  margin-right: var(--kit-space-8);
-  color: var(--color-ink-muted);
+/* Today's pace has no readout, so the count leads the first row and sits at its start rather than hanging in the corner. */
+.solo-header--bare {
+  grid-template-areas:
+    'count count sound leave'
+    'topic topic topic topic';
 }
 
-/* The count reads "2 of 8", and "2/8" under 390px, where the full form would trim the topic (2026-09-15). */
+.solo-header--bare .solo-header__progress {
+  justify-self: start;
+}
+
+@media (min-width: 430px) {
+  .solo-header {
+    grid-template-areas:
+      'pace count sound leave'
+      'topic topic sound leave';
+  }
+
+  .solo-header--bare {
+    grid-template-areas:
+      'count count sound leave'
+      'topic topic sound leave';
+  }
+}
+
+/* The count reads "2 of 8", and "2/8" under 390px, where the full form would crowd the pace readout (Kevin, 2026-09-15). */
 .solo-header__count[data-form='short'] {
   display: none;
 }
@@ -329,6 +379,29 @@
 .solo-topics__group {
   display: grid;
   gap: var(--kit-space-8);
+}
+
+/* On a short phone the second topic group falls below the fold. Keep a scroll cue
+   beside the first heading without consuming another row or covering a topic. */
+.solo-topics__group-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--kit-space-8);
+  min-width: 0;
+}
+
+.solo-topics__scroll-cue {
+  flex: 0 0 auto;
+  color: var(--color-ink-dim);
+  font: 600 16px/1.25 var(--kit-font-sans);
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .solo-topics__scroll-cue {
+    display: none;
+  }
 }
 
 .solo-topics__group-label {
@@ -435,6 +508,32 @@
     grid-row: 1;
   }
 
+  /* The combined reveal is both a result and an explanation. The verdict owns
+     rows 1-2 in column 2. Explicitly start the takeaway beneath it rather than
+     allowing dense grid placement or a short-phone visual-order fallback to
+     lay both cards into the same row on desktop. */
+  .phone-live-shell.solo-shell.phone-shell .phone-combined-screen > .phone-takeaway-card {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  /* The combined reveal stacks the takeaway right under the verdict. The verdict shares the question's row instead
+     of spanning the kicker's too, and only a trailing empty row stretches. A tall window used to hand all its spare
+     height to the gap between the verdict and the takeaway. */
+  .phone-live-shell.solo-shell.phone-shell .phone-result-screen.phone-combined-screen {
+    grid-template-rows: auto auto auto auto auto 1fr;
+  }
+
+  .phone-live-shell.solo-shell.phone-shell .phone-combined-screen > .phone-verdict-card {
+    grid-row: 2;
+  }
+
+  /* The source link and More stay under the takeaway, never in the free cell beside the kicker. */
+  .phone-live-shell.solo-shell.phone-shell .phone-combined-screen > .solo-fit-more-group {
+    grid-column: 2;
+    grid-row: 4;
+  }
+
   .phone-live-shell.phone-shell .solo-reveal-stem {
     color: var(--color-ink);
     font-size: 36px;
@@ -456,7 +555,8 @@
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  padding: 0 var(--kit-space-8);
+  /* Keep a visible 4px rim above and below the score text, including minus scores. */
+  padding: var(--kit-space-4) var(--kit-space-8);
   border-radius: var(--kit-radius-full);
   background-color: color-mix(in srgb, var(--color-gold) 18%, transparent);
   color: var(--color-gold);
@@ -505,6 +605,7 @@
   font-size: 44px;
   font-weight: 700;
   line-height: 1.05;
+  text-wrap: balance;
 }
 
 .solo-closing__strip {
@@ -599,6 +700,7 @@
   font-size: 18px;
   font-weight: 700;
   line-height: 1.3;
+  text-wrap: balance;
 }
 
 .solo-closing__takeaways h2 svg {
@@ -634,11 +736,13 @@
   font-weight: 700;
 }
 
-/* Each takeaway has exactly two grid children: its number and one flowing text span.
-   Without the wrapper, emphasis spans become separate grid cells and the rest stacks word by word. */
+/* Keep the numbered recap's text cell shrinkable when emphasis or a long
+   unbroken word appears. The number remains in its own grid column. */
 .solo-closing__takeaway-copy {
   min-width: 0;
-  overflow-wrap: break-word;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 /* On the narrowest phones the strip closes its gaps, so a round of eight holds one row, and a wrapped More topics takes
@@ -813,6 +917,11 @@
   .solo-pace-hud__path {
     display: none;
   }
+
+  /* With the path and the icon gone, a Climb pill with no beat to name would be an empty oval, so it waits for one. */
+  .solo-pace-hud--climb[data-checkpoint='false'][data-climax='false'] {
+    display: none;
+  }
 }
 
 /* The pace recap (Run, Climb, Best): the same close as today's, plus one headline line, an optional best-comparison
@@ -964,3 +1073,944 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* #69 A5: solo at a desktop width is a stage, not a 640px phone column.
+   Keep the question, verdict and explanation on the established 5:7 split,
+   while giving the recap its own balanced two-column composition. The
+   phone and tablet layouts, and room-attendee screens, are unchanged. */
+@media (min-width: 1200px) {
+  .phone-live-shell.solo-shell.phone-shell .phone-app-content > :is(.phone-vote-surface, .phone-reveal-surface, .solo-closing) {
+    max-width: 1120px !important;
+  }
+
+  /* A desktop question belongs in the middle of the stage, not against its top edge.
+     Size the content zone only on tall displays. Shorter laptop windows keep their
+     normal scrolling flow, and the result/explanation reveal is unaffected. */
+  @media (min-height: 800px) {
+    .phone-live-shell.solo-shell.phone-shell .phone-vote-surface {
+      min-height: min(70dvh, 630px) !important;
+      align-content: center;
+      align-items: center;
+    }
+
+    .phone-live-shell.solo-shell.phone-shell .phone-vote-stem {
+      text-wrap: pretty;
+    }
+  }
+
+  .phone-live-shell.solo-shell.phone-shell :is(.phone-vote-surface, .phone-result-screen, .phone-explanation-screen) {
+    column-gap: var(--kit-space-48) !important;
+  }
+
+  .phone-live-shell.solo-shell.phone-shell .solo-closing {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-content: center;
+    align-items: start;
+    gap: var(--kit-space-24) var(--kit-space-48) !important;
+    min-height: min(70dvh, 630px) !important;
+  }
+
+  .phone-live-shell.solo-shell.phone-shell .solo-closing__header {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .phone-live-shell.solo-shell.phone-shell .solo-closing__stats {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .phone-live-shell.solo-shell.phone-shell .solo-closing__takeaways {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .phone-live-shell.solo-shell.phone-shell .solo-pace-recap__best {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .phone-live-shell.solo-shell.phone-shell .solo-pace-recap__next {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  /* A perfect round may have no missed-question takeaways. Put its stats
+     beside the score instead of leaving the right half of the stage blank. */
+  .phone-live-shell.solo-shell.phone-shell .solo-closing:not(:has(.solo-closing__takeaways)) .solo-closing__stats {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .phone-live-shell.solo-shell.phone-shell .solo-closing:not(:has(.solo-closing__takeaways)) .solo-pace-recap__best {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .phone-live-shell.solo-shell.phone-shell .solo-closing:not(:has(.solo-closing__takeaways)) .solo-pace-recap__next {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+
+/* #69 A6: the topic picker uses the desktop stage without changing phone or tablet rows. */
+@media (min-width: 1200px) {
+  /* The shared phone shell caps child screens at 640px on laptops.
+     This picker deliberately uses the same 1120px stage as solo play. */
+  .phone-live-shell.solo-shell.phone-shell .phone-app-content > .solo-topics {
+    max-width: 1120px !important;
+    gap: var(--kit-space-32);
+  }
+
+  .phone-live-shell.solo-shell .solo-topics__intro {
+    max-width: 720px;
+  }
+
+  .phone-live-shell.solo-shell .solo-topic-list {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: start;
+    gap: var(--kit-space-32);
+  }
+
+  .phone-live-shell.solo-shell .solo-topics__group {
+    min-width: 0;
+    gap: var(--kit-space-12);
+  }
+
+  /* Vaccines are scan-friendly in four pairs. Practice topics stay
+     in their own quieter single column rather than filling an empty row. */
+  .phone-live-shell.solo-shell .solo-topic-list__list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--kit-space-12);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    overflow: visible;
+  }
+
+  .phone-live-shell.solo-shell .solo-topics__group:last-child .solo-topic-list__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .phone-live-shell.solo-shell .solo-topic-list__list > li {
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--kit-glass-border);
+    border-radius: var(--kit-radius-16);
+    background: var(--kit-glass-fill);
+  }
+
+  .phone-live-shell.solo-shell .solo-topic-list__list > li + li::before {
+    content: none;
+  }
+
+  .phone-live-shell.solo-shell .solo-topic-list__row {
+    min-height: 88px;
+    height: 100%;
+    padding: var(--kit-space-12) var(--kit-space-16);
+  }
+
+  .phone-live-shell.solo-shell .solo-topic-list__label {
+    text-wrap: pretty;
+  }
+}
+
+/* ── One screen, never a scroll (Kevin, 2026-11-12) ──────────────────────────────────────────────────────────────
+   SoloFit (src/solo/SoloFit.tsx) fits each play screen to the phone before it paints. Its first step folds the
+   longer detail (a reveal's explanation and sources, a close's later takeaways) behind More. Its later steps zoom the
+   screen down a little at a time, and every control's floor is divided by that zoom so it still lands at 44px. */
+.phone-live-shell.solo-shell .solo-fit:not([data-fit-more]) .solo-more-button {
+  display: none;
+}
+
+.phone-live-shell.solo-shell .solo-fit[data-fit-more] [data-fit-more-item] {
+  display: none !important;
+}
+
+/* The one-screen fit may move the explanation and full citations into More. Keep the first
+   source visible and directly tappable next to the takeaway, without duplicating it on screens
+   where all the detail already fits. The remaining sources stay in the existing More sheet. */
+.phone-live-shell.solo-shell .solo-fit-source {
+  display: none;
+}
+
+.phone-live-shell.solo-shell .solo-fit[data-fit-more] .solo-fit-source {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 var(--kit-space-8);
+  min-width: 0;
+  color: var(--color-ink-muted);
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+.phone-live-shell.solo-shell .solo-fit-source a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--kit-touch);
+  /* A folded citation must retain a usable tap target while its parent fits. */
+  min-width: var(--kit-touch);
+  max-width: 100%;
+  color: var(--color-gold);
+  overflow-wrap: anywhere;
+  text-underline-offset: 3px;
+}
+
+/* A short reveal must preserve the 16px *rendered* text floor, not just computed
+   font-size. SoloFit first folds lengthy detail, then tightens whitespace; it never
+   zooms the reveal. The smallest screens move the full question to More, where it
+   remains readable along with every source. Other solo screens keep their fit steps. */
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] {
+  padding: var(--kit-space-4) 0 !important;
+  gap: var(--kit-space-4) !important;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] :is(.phone-verdict-card, .phone-takeaway-card) {
+  padding: var(--kit-space-8) var(--kit-space-12) !important;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-verdict-card {
+  gap: var(--kit-space-4);
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .solo-reveal-stem {
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-takeaway-card > p {
+  margin: var(--kit-space-4) 0;
+  line-height: 1.3;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .solo-more-button {
+  margin-top: var(--kit-space-4);
+}
+
+/* The full question and scenario remain in More at this last-resort fit step.
+   The next-question control stays anchored in the separate footer. */
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-essential]:has(.solo-more-button) > .solo-reveal-question {
+  display: none;
+}
+
+.solo-more-sheet__question {
+  margin-bottom: var(--kit-space-12);
+  padding-bottom: var(--kit-space-12);
+  border-bottom: 1px solid var(--color-film-border);
+}
+
+.solo-more-sheet__question h3 {
+  margin: 0 0 var(--kit-space-4);
+  font-size: 17px;
+}
+
+.solo-more-sheet__question p {
+  margin: var(--kit-space-4) 0;
+}
+
+.phone-live-shell.solo-shell .solo-fit[data-fit-more] .solo-closing__takeaways li:nth-child(n + 2) {
+  display: none;
+}
+
+/* A zoomed screen's own 398px cap would shrink with its type, so the cap is scaled back up and the column keeps the
+   width it had. Its 100% width already resolves against the unzoomed box. */
+.phone-live-shell.solo-shell .phone-app-content > .solo-fit[data-fit-zoom] {
+  max-width: calc(398px / var(--solo-fit-zoom, 1)) !important;
+}
+
+.phone-live-shell.solo-shell .solo-fit[data-fit-zoom] :is(button, a[href], [role="button"], input[type="range"]) {
+  min-height: calc(var(--kit-touch, 44px) / var(--solo-fit-zoom, 1)) !important;
+  min-width: calc(var(--kit-touch, 44px) / var(--solo-fit-zoom, 1)) !important;
+}
+
+.solo-more-button {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: var(--kit-touch, 44px);
+  margin-top: var(--kit-space-8);
+  padding: 0 var(--kit-space-16);
+  border: 1px solid var(--color-film-border);
+  border-radius: var(--kit-space-8);
+  background: transparent;
+  color: var(--color-gold);
+  font: 600 16px var(--kit-font-sans);
+  cursor: pointer;
+}
+
+.solo-more-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  font-family: var(--kit-font-sans);
+  color: var(--color-ink);
+}
+
+.solo-more-sheet__scrim {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: color-mix(in srgb, var(--color-void) 62%, transparent);
+  cursor: pointer;
+  animation: solo-sheet-fade 180ms ease-out both;
+}
+
+.solo-more-sheet__panel {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  max-height: 80dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--kit-space-16) max(env(safe-area-inset-right, 0px), var(--kit-space-24)) max(env(safe-area-inset-bottom, 0px), var(--kit-space-24)) max(env(safe-area-inset-left, 0px), var(--kit-space-24));
+  border: 1px solid var(--color-film-border);
+  border-bottom: 0;
+  border-radius: var(--kit-space-16) var(--kit-space-16) 0 0;
+  background: var(--color-panel-navy);
+  box-shadow: 0 -12px 32px color-mix(in srgb, var(--color-void) 40%, transparent);
+  animation: solo-sheet-rise 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.solo-more-sheet__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kit-space-12);
+  margin-bottom: var(--kit-space-8);
+}
+
+.solo-more-sheet__header h2 {
+  margin: 0;
+  color: var(--color-gold);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.solo-more-sheet__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--kit-touch, 44px);
+  height: var(--kit-touch, 44px);
+  border: 1px solid var(--color-film-border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.solo-more-sheet__body {
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.solo-more-sheet__lead {
+  margin: 0;
+  color: var(--color-ink);
+}
+
+.solo-more-sheet__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kit-space-12);
+  margin: 0;
+  padding-left: var(--kit-space-24);
+}
+
+.solo-more-sheet [data-role="reveal-citations"] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-top: var(--kit-space-12);
+}
+
+@keyframes solo-sheet-rise {
+  from { transform: translate3d(0, 100%, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes solo-sheet-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .solo-more-sheet__panel,
+  .solo-more-sheet__scrim {
+    animation: none;
+  }
+}
+
+/* Solo's sound switch: the same round film button as the way back, so the bar keeps one family of controls. */
+.solo-sound-toggle {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--kit-touch);
+  height: var(--kit-touch);
+  border: 1px solid var(--color-film-border);
+  border-radius: var(--kit-radius-full);
+  background-color: var(--color-film);
+  color: var(--color-ink-muted);
+  cursor: pointer;
+}
+
+.solo-sound-toggle.solo-header__sound {
+  grid-area: sound;
+}
+
+.solo-sound-toggle[data-muted='false'] {
+  color: var(--color-gold);
+}
+
+.solo-sound-toggle:focus-visible {
+  outline: 2px solid var(--color-accent-teal);
+  outline-offset: 2px;
+}
+
+/* ── Micro-interactions (2026-11-12) ─────────────────────────────────────────────────────────────────────────────
+   Every one moves only transform or opacity (the score's count is the one text change), and reduced motion keeps the
+   state changes with none of the movement. */
+
+/* Every tappable gives under the finger. Zero specificity, so a control's own rules still win. */
+:where(.phone-live-shell.solo-shell) :where(button, a[href], [role="button"]):where(:not(:disabled)) {
+  transition: scale 120ms ease-out;
+}
+
+:where(.phone-live-shell.solo-shell) :where(button, a[href], [role="button"]):where(:not(:disabled)):active {
+  scale: 0.97;
+}
+
+/* The answer just tapped holds a gold ring for a beat before the reveal takes over. */
+.phone-live-shell.solo-shell [data-solo-picked="true"] {
+  outline: 3px solid var(--color-gold);
+  outline-offset: 2px;
+  scale: 0.98;
+}
+
+/* The verdict lands: right lifts once, missed shakes once. */
+.phone-live-shell.solo-shell [data-role="phone-reveal"][data-outcome="right"] [data-role="outcome-banner"] {
+  animation: solo-verdict-lift 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.phone-live-shell.solo-shell [data-role="phone-reveal"][data-outcome="missed"] [data-role="outcome-banner"] {
+  animation: solo-verdict-shake 360ms ease-out both;
+}
+
+/* The points chip pops in after the verdict. */
+.phone-live-shell.solo-shell [data-role="phone-reveal"] .solo-points {
+  display: inline-block;
+  animation: solo-points-pop 320ms 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes solo-verdict-lift {
+  0% { transform: scale(0.96); opacity: 0.6; }
+  60% { transform: scale(1.02); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes solo-verdict-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-8px, 0, 0); }
+  40% { transform: translate3d(6px, 0, 0); }
+  60% { transform: translate3d(-4px, 0, 0); }
+  80% { transform: translate3d(2px, 0, 0); }
+}
+
+@keyframes solo-points-pop {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* The round's progress, a thin bar along the foot of the header that eases forward a question at a time. */
+.phone-live-shell.solo-shell .phone-app-bar {
+  position: relative;
+}
+
+.solo-progress-bar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  overflow: hidden;
+  background: var(--color-film-border);
+  pointer-events: none;
+}
+
+.solo-progress-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--color-accent-teal), var(--color-gold));
+  transform: scaleX(var(--solo-progress, 0));
+  transform-origin: left center;
+  transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The close's points count up to the total. The number itself stays in the page for reading and copying, and the
+   counter only draws it. */
+@property --solo-count {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 0;
+}
+
+.solo-count {
+  --solo-count: var(--solo-count-to);
+  counter-reset: solo-count var(--solo-count);
+  animation: solo-count-up 900ms 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.solo-count::before {
+  content: counter(solo-count);
+  content: counter(solo-count) / '';
+}
+
+.solo-count__value {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes solo-count-up {
+  from { --solo-count: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.phone-live-shell.solo-shell) :where(button, a[href], [role="button"]):where(:not(:disabled)):active,
+  .phone-live-shell.solo-shell [data-solo-picked="true"] {
+    scale: none;
+  }
+
+  .phone-live-shell.solo-shell [data-role="phone-reveal"] [data-role="outcome-banner"],
+  .phone-live-shell.solo-shell [data-role="phone-reveal"] .solo-points,
+  .solo-count {
+    animation: none;
+  }
+
+  .solo-progress-bar::after {
+    transition: none;
+  }
+}
+
+/* The bar holds one row: the step (or the close's two ways on) sharing the width, so the close never wraps onto a
+   second row and eats the screen. The sound switch lives in the header now. */
+.solo-controls {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.solo-controls .solo-controls__primary {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.solo-controls .solo-controls__secondary {
+  flex: 0 1 auto;
+  white-space: nowrap;
+}
+
+/* Short phones (Chrome's visible page on an iPhone is 548 to 745 tall, 2026-11-13): the bars give back height before any
+   screen has to give up its content. The content's top gap, the footer's padding and the step button come down a notch,
+   and every control is still 44px. */
+@media (max-height: 700px) {
+  .phone-live-shell.solo-shell.phone-shell .phone-app-content[data-role="phone-content"] {
+    padding-top: var(--kit-space-8) !important;
+    padding-bottom: var(--kit-space-4) !important;
+  }
+
+  .phone-live-shell.solo-shell .phone-app-footer {
+    padding-top: var(--kit-space-4) !important;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--kit-space-8)) !important;
+  }
+
+  .solo-controls__primary,
+  .solo-controls__secondary {
+    min-height: var(--kit-touch);
+    padding-block: var(--kit-space-8);
+  }
+}
+
+/* ── The compact reveal (2026-11-13) ─────────────────────────────────────────────────────────────────────────────
+   At 375x548 a reveal has about 400px between the bars. SoloFit's compact step (src/solo/solo-fit.ts) wins height
+   without a zoom, so type stays readable and every control stays 44px:
+   - the result line, the said line and the points share one row, and the verdict pill drops a size
+   - the takeaway's heading and its More button share a row, and the source link follows the text
+   - a format reveal's tiles tighten, and its reasons wait in More (the sheet carries them, see PhoneReveal) */
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-verdict-card {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kit-space-4) var(--kit-space-12);
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-verdict-card > * {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-verdict-card > .phone-reveal-outcome {
+  flex: 0 0 auto;
+  margin: 0;
+  font-size: 20px;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-verdict-card > .phone-reveal-said {
+  flex: 1 1 auto;
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-verdict-card .phone-verdict-answer[data-shape="pill"] .phone-canonical-verdict {
+  padding: var(--kit-space-4) var(--kit-space-16);
+  border-width: 3px;
+  font-size: 22px !important;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-reveal-order {
+  gap: var(--kit-space-4);
+  margin: var(--kit-space-4) 0;
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-takeaway-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--kit-space-12);
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-takeaway-card > * {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-takeaway-card > .phone-takeaway-heading {
+  order: 1;
+  flex: 1 1 auto;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-takeaway-card > .solo-more-button {
+  /* Keep More beside the heading, away from the citation's tap target. */
+  order: 2;
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-takeaway-card > p {
+  order: 3;
+  font-size: 16px !important;
+  line-height: 1.3;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-takeaway-card > .solo-fit-source {
+  order: 4;
+  /* The zero-basis source could collapse to 0px beside More and turn a citation
+     into a tall, untappable column. Give it a readable base; More may wrap. */
+  flex: 1 1 12rem;
+  min-width: min(100%, 12rem);
+  max-width: 100%;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-takeaway-card h2 {
+  font-size: 16px;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .fmt-reveal {
+  gap: var(--kit-space-4);
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .fmt-chip--reveal {
+  padding: var(--kit-space-4) var(--kit-space-24) var(--kit-space-4) var(--kit-space-8);
+  min-height: 0;
+  line-height: 1.15;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .fmt-bucket--reveal {
+  gap: var(--kit-space-4);
+  padding: var(--kit-space-4);
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .fmt-pair,
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .fmt-fix,
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .fmt-verdict {
+  padding: var(--kit-space-4) var(--kit-space-8);
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .fmt-verdict__reason {
+  display: none;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .fmt-stamp {
+  padding: var(--kit-space-4) var(--kit-space-16);
+  font-size: 28px;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-verdict-answer[data-shape="lettered"] {
+  gap: var(--kit-space-8);
+  align-items: center;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-verdict-answer[data-shape="lettered"] .phone-canonical-verdict {
+  padding-top: 0;
+  font-size: 19px;
+  line-height: 1.25;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-verdict-letter {
+  width: var(--kit-space-32);
+  height: var(--kit-space-32);
+  font-size: 16px;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-verdict-eyebrow {
+  line-height: 1.2;
+}
+
+/* Short phones keep a smaller but visible gap; zero made the topic collide visually with the progress row. */
+@media (max-height: 600px) {
+  .phone-live-shell.solo-shell .phone-app-bar {
+    gap: 0;
+    padding-bottom: 0;
+  }
+
+  .phone-live-shell.solo-shell .solo-header {
+    row-gap: var(--kit-space-4);
+  }
+
+  .phone-live-shell.solo-shell .solo-header__topic {
+    line-height: 1.15;
+  }
+}
+
+/* The source link names its own source, so the word Source before it gives its row back. */
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .solo-fit-source > span:first-child {
+  display: none;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .fmt-meter__source {
+  margin-top: var(--kit-space-4);
+  line-height: 1.2;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .fmt-pair {
+  grid-template-columns: 1fr var(--kit-space-12) 1fr var(--kit-space-16);
+  line-height: 1.15;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .fmt-bucket--reveal .fmt-bucket__label {
+  line-height: 1;
+}
+
+/* The right or moved mark sits in the chip's flow, not in a gutter of its own, so a long chip keeps its width. */
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .fmt-reveal li.fmt-chip--reveal {
+  padding-right: var(--kit-space-8);
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .fmt-chip--reveal .fmt-mark {
+  position: static;
+  width: var(--kit-space-12);
+  height: var(--kit-space-12);
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-reveal-meta {
+  min-height: 0;
+  line-height: 1.1;
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .fmt-bucket--reveal {
+  min-height: 0;
+  gap: var(--kit-space-4);
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .fmt-bucket--reveal .fmt-bucket__items {
+  gap: var(--kit-space-4);
+}
+
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .fmt-reveal li.fmt-chip--reveal {
+  padding-block: var(--kit-space-4);
+  min-height: 0;
+}
+
+/* Only after every no-scroll fit has failed: on an exceptionally long answer, the
+   takeaway and the directly tappable source must be visible without scrolling.
+   Keep the complete verdict immediately after the card, and leave full details in More.
+   Normal reveals keep their familiar verdict-first order. */
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-priority] > .phone-takeaway-card {
+  order: -1;
+}
+
+/* On a 548px-high phone, compact reveal copy can fit while the type kicker's
+   text still crosses the verdict border. Give that tiny screen the same accessible,
+   visually-hidden kicker already used by the tight fit step. The takeaway, source
+   and Next button keep their space and stay visible. */
+@media (max-height: 600px) {
+  .phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] > .phone-reveal-meta {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* The last compact fit step: the kicker stays for a screen reader and gives its row back. */
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-tight] > .phone-reveal-meta {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* An order reveal's pill is the longest word the card carries, so on the shortest phones it steps down one more size. */
+.phone-live-shell.solo-shell .phone-reveal-surface.solo-fit[data-fit-compact] .phone-verdict-card[data-kind="order"] .phone-verdict-answer[data-shape="pill"] .phone-canonical-verdict {
+  padding-block: 0;
+  font-size: 18px !important;
+}
+
+
+/* Elevate: the old show-lights field becomes a one-beat spotlight on binary solo reveals. */
+.phone-live-shell.solo-shell .solo-reveal-beams { z-index: 3; opacity: 0; background-image: none; }
+.phone-live-shell.solo-shell .solo-reveal-beams::before,
+.phone-live-shell.solo-shell .solo-reveal-beams::after {
+  content: '';
+  top: -9%;
+  width: 76%;
+  height: 94%;
+  clip-path: polygon(47% 0, 53% 0, 100% 100%, 0 100%);
+  mix-blend-mode: screen;
+  animation: none;
+  transform-origin: 50% 0;
+}
+.phone-live-shell.solo-shell .solo-reveal-beams::before {
+  left: -9%; right: auto;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-vax) 85%, transparent), color-mix(in srgb, var(--color-vax) 33%, transparent) 52%, transparent);
+}
+.phone-live-shell.solo-shell .solo-reveal-beams::after {
+  right: -9%; left: auto;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-fiction) 85%, transparent), color-mix(in srgb, var(--color-fiction) 33%, transparent) 52%, transparent);
+}
+.phone-live-shell.solo-shell:has(.phone-verdict-card[data-kind='binary'][data-tone='vax']) .solo-reveal-beams,
+.phone-live-shell.solo-shell:has(.phone-verdict-card[data-kind='binary'][data-tone='fiction']) .solo-reveal-beams { opacity: 1; }
+.phone-live-shell.solo-shell:has(.phone-verdict-card[data-kind='binary'][data-tone='vax']) .solo-reveal-beams::before {
+  animation: solo-vax-beam-land 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.phone-live-shell.solo-shell:has(.phone-verdict-card[data-kind='binary'][data-tone='vax']) .solo-reveal-beams::after { opacity: 0.35; transform: rotate(-10deg); }
+.phone-live-shell.solo-shell:has(.phone-verdict-card[data-kind='binary'][data-tone='fiction']) .solo-reveal-beams::after {
+  animation: solo-fiction-beam-land 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.phone-live-shell.solo-shell:has(.phone-verdict-card[data-kind='binary'][data-tone='fiction']) .solo-reveal-beams::before { opacity: 0.35; transform: rotate(10deg); }
+@keyframes solo-vax-beam-land { from { transform: rotate(-26deg); opacity: 0.35; } to { transform: rotate(18deg); opacity: 0.96; } }
+@keyframes solo-fiction-beam-land { from { transform: rotate(26deg); opacity: 0.35; } to { transform: rotate(-18deg); opacity: 0.96; } }
+.phone-live-shell.solo-shell .phone-verdict-card[data-kind='binary'][data-tone='vax'] {
+  box-shadow: var(--kit-rim), var(--kit-drop-deep), 0 0 30px color-mix(in srgb, var(--color-vax) 34%, transparent) !important;
+}
+
+/* The run's real question count stays outside the fitting box's flow.
+   No height is taken from the takeaway or source on a short phone. */
+.phone-live-shell.solo-shell .phone-combined-screen { position: relative; }
+.phone-live-shell.solo-shell .solo-run-dots {
+  position: absolute;
+  top: -23px;
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(var(--solo-dots-count), minmax(0, 1fr));
+  gap: clamp(2px, 0.7vw, 4px);
+  align-items: center;
+  width: min(100%, 358px);
+  max-width: 100%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.phone-live-shell.solo-shell .solo-run-dots__mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, 20px);
+  aspect-ratio: 1;
+  justify-self: center;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--color-gold) 40%, transparent);
+  color: var(--color-ink);
+  background: color-mix(in srgb, var(--color-stage-deep) 72%, transparent);
+}
+.phone-live-shell.solo-shell .solo-run-dots__mark[data-outcome='right'] { background: var(--color-vax); color: var(--color-stage-deep); border-color: var(--color-vax); }
+.phone-live-shell.solo-shell .solo-run-dots__mark[data-outcome='missed'] { background: var(--color-fiction); color: var(--color-stage-deep); border-color: var(--color-fiction); }
+.phone-live-shell.solo-shell .solo-run-dots__mark svg { width: 65%; height: 65%; stroke-width: 3; }
+
+/* A phone reveal has no safe overlay lane between the header and verdict.
+   Keep progress in its own compact row so neither the kicker nor the card is covered.
+   The fit loop can account for the row's real height on short screens. */
+@media (max-width: 899.98px) {
+  .phone-live-shell.solo-shell .phone-combined-screen > .solo-run-dots {
+    position: static;
+    align-self: center;
+    flex: 0 0 12px;
+    height: 12px;
+    width: min(100%, 240px);
+    transform: none;
+  }
+  .phone-live-shell.solo-shell .solo-run-dots__mark {
+    width: min(100%, 12px);
+  }
+}
+@media (min-width: 900px) {
+  .phone-live-shell.solo-shell .solo-run-dots { width: 352px; }
+  .phone-live-shell.solo-shell .solo-run-dots__mark { width: min(100%, 16px); }
+}
+
+/* Finale: teal scoreboard number plus its full, readable "of N right" context. */
+.phone-live-shell.solo-shell .solo-closing__score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: clamp(12px, 2vw, 20px);
+  row-gap: 0;
+}
+.phone-live-shell.solo-shell .solo-closing__score-number {
+  color: var(--color-vax);
+  font-size: clamp(64px, 17vw, 80px);
+  font-weight: 700;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+.phone-live-shell.solo-shell .solo-closing__score-context { font-size: clamp(22px, 5.8vw, 32px); font-weight: 700; line-height: 1.1; }
+@media (min-width: 900px) {
+  .phone-live-shell.solo-shell .solo-closing__score-number { font-size: clamp(88px, 8.9vw, 128px); }
+  .phone-live-shell.solo-shell .solo-closing__score-context { font-size: 36px; }
+}
+@media (max-height: 700px) {
+  .phone-live-shell.solo-shell .solo-closing__score-number { font-size: 56px; }
+  .phone-live-shell.solo-shell .solo-closing__score-context { font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phone-live-shell.solo-shell:has(.phone-verdict-card[data-kind='binary'][data-tone='vax']) .solo-reveal-beams::before {
+    transform: rotate(18deg);
+    animation: solo-beam-still-fade 150ms ease-out both;
+  }
+  .phone-live-shell.solo-shell:has(.phone-verdict-card[data-kind='binary'][data-tone='fiction']) .solo-reveal-beams::after {
+    transform: rotate(-18deg);
+    animation: solo-beam-still-fade 150ms ease-out both;
+  }
+}
+@keyframes solo-beam-still-fade { from { opacity: 0; } to { opacity: 0.96; } }

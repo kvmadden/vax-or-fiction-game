@@ -5,21 +5,24 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-    <title>Vax or Fiction?</title>
     <!-- DS-02: this literal must stay byte-equal to --color-stage-deep (src/design/tokens.css).
          It paints before the stylesheet loads, so a var() reference here would not prevent the
          flash it exists to prevent. tests/unit/ds-index-html-color.test.ts pins the two together. -->
     <style>html,body{background:#10192b}</style>
+    <!-- Backgrounds pass (2026-11-13): a device that wears a drawn look asks for that look's stylesheet now, beside the app's own,
+         instead of after the app's script has run. The build fills this in (vite.config.ts, lookStylesPreload). -->
+    <!-- vof:look-preload -->
     <link rel="preload" href="/assets/fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/assets/fonts/ibm-plex-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- Perf pass (2026-11-12): 400 sets the body copy on the first screen, so it starts with the CSS instead of after it.
+         500 is first used on a reveal, so it comes at low priority and is in the cache before the first answer. -->
+    <link rel="preload" href="/assets/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/fonts/ibm-plex-sans-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin fetchpriority="low" />
     <!-- Audio beds are warmed by AudioPlayer EARLY_PREFETCH via HTMLAudioElement.load().
          as=fetch here duplicated Smile's 1.4MB without satisfying the media cache. -->
-    <meta name="description" content="An interactive vaccine knowledge game. Join on your phone, make your call, and explore the evidence together." />
-    <meta property="og:title" content="Vax or Fiction?" />
-    <meta property="og:description" content="Make your call. Explore the evidence together." />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://vaxorfiction.com/" />
-    <meta name="twitter:card" content="summary" />
+    <!-- SEO pass (2026-11-12): title, description, canonical, robots, Open Graph, Twitter and JSON-LD come from
+         src/seo/route-heads.ts through scripts/seo/vite-seo-plugin.ts, which also writes one copy of this page per route. -->
+    <!-- vof:seo-head -->
   </head>
   <body>
     <div id="root"></div>

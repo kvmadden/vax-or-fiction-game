@@ -7,6 +7,7 @@ import type { BestComparison } from './personal-best';
 import { keepCompounds } from '../../phone/keep-compounds';
 import { EmphasizedText } from '../../components/EmphasizedText';
 import { isStripCompact, stripColumns } from '../../phone/closing-strip';
+import { SoloMore } from '../SoloMore';
 
 const outcomeKey = (outcome: boolean | null) => (outcome === null ? 'none' : outcome ? 'right' : 'missed');
 const OUTCOME_WORDS = { right: 'right', missed: 'missed', none: 'not answered' } as const;
@@ -64,7 +65,7 @@ export const SoloPaceRecap: React.FC<SoloPaceRecapProps> = ({ pace, outcomes, re
   return <div data-role="phone-closing" data-variant="solo" data-pace={pace} className="phone-closing-surface solo-closing solo-pace-recap">
     <header className="solo-closing__header">
       <p className="solo-closing__kicker">That’s the game</p>
-      <h1 className="solo-closing__score" data-role="phone-closing-room-line">{recap.answered > 0 ? `${recap.correct} of ${recap.answered} right` : 'Thanks for playing.'}</h1>
+      <h1 className="solo-closing__score" data-role="phone-closing-room-line" aria-label={recap.answered > 0 ? `${recap.correct} of ${recap.answered} right` : undefined}>{recap.answered > 0 ? <><span className="solo-closing__score-number">{recap.correct}</span><span className="solo-closing__score-context">of {recap.answered} right</span></> : 'Thanks for playing.'}</h1>
       <p className="solo-pace-recap__headline" data-role="solo-pace-recap-headline">{headline}</p>
       {outcomes.length > 0 && <div className="solo-closing__strip" data-role="solo-closing-strip" data-size={isStripCompact(outcomes.length) ? 'compact' : 'roomy'} style={{ '--solo-strip-columns': stripColumns(outcomes.length) } as React.CSSProperties} role="img" aria-label={`Question by question: ${outcomes.map((outcome) => OUTCOME_WORDS[outcomeKey(outcome)]).join(', ')}`}>
         {outcomes.map((outcome, index) => <span key={index} className="solo-closing__mark" data-outcome={outcomeKey(outcome)}>{outcome === null ? '·' : outcome ? <Check size={16} strokeWidth={3} aria-hidden="true" /> : <X size={16} strokeWidth={3} aria-hidden="true" />}</span>)}
@@ -72,7 +73,7 @@ export const SoloPaceRecap: React.FC<SoloPaceRecapProps> = ({ pace, outcomes, re
     </header>
     <ul className="solo-closing__stats" data-role="phone-closing-personal" aria-label="Your round">
       {reward ? <li data-stat="reward">{reward}</li> : null}
-      <li data-stat="points"><strong>{recap.points}</strong><span>{Math.abs(recap.points) === 1 ? 'point' : 'points'}</span></li>
+      <li data-stat="points"><strong className="solo-count" style={{ '--solo-count-to': recap.points } as React.CSSProperties}><span className="solo-count__value">{recap.points}</span></strong><span>{Math.abs(recap.points) === 1 ? 'point' : 'points'}</span></li>
       <li data-stat="streak"><strong>{recap.bestStreak}</strong><span>longest streak</span></li>
     </ul>
     {pace === 'best' && best && <p className="solo-pace-recap__best" data-role="solo-pace-recap-best" data-outcome={best.outcome} data-saved={best.saved ? 'true' : 'false'}>
@@ -87,6 +88,7 @@ export const SoloPaceRecap: React.FC<SoloPaceRecapProps> = ({ pace, outcomes, re
     {recap.missedTakeaways.length > 0 && <section data-role="phone-closing-takeaways" className="solo-closing__takeaways" aria-labelledby={headingId}>
       <h2 id={headingId}><Lightbulb size={18} aria-hidden="true" />What to take back to the counter</h2>
       <ol>{recap.missedTakeaways.map((entry) => <li key={entry.id} data-role="phone-closing-takeaway"><span className="solo-closing__takeaway-copy"><EmphasizedText text={entry.takeaway} phrases={entry.takeawayEmphasis} renderText={keepCompounds} /></span></li>)}</ol>
+      {recap.missedTakeaways.length > 1 ? <SoloMore title="What to take back to the counter"><ol className="solo-more-sheet__list">{recap.missedTakeaways.map((entry) => <li key={entry.id}><EmphasizedText text={entry.takeaway} phrases={entry.takeawayEmphasis} renderText={keepCompounds} /></li>)}</ol></SoloMore> : null}
     </section>}
     {nextTopic && <button type="button" className="solo-controls__primary solo-pace-recap__next" data-action="solo-play-next-topic" data-role="solo-pace-recap-next" onClick={() => onPlayNext(nextTopic)}>Play {nextTopic.label}</button>}
   </div>;

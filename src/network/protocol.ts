@@ -17,10 +17,27 @@ export interface PublicQuestion {
   reply?: boolean;
   /** The stem's authored emphasis (Question.emphasis), within src/network/emphasis-bound.ts. Sent only when it has phrases. */
   emphasis?: string[];
+  /** Solo only: a binary played as a swipe, or an estimate played on a slider (Question.format). */
+  format?: 'swipe' | 'slide' | 'meter';
+  /** Sort only: the two bucket labels and the items, in authored order. Which bucket each belongs in is never sent. */
+  sort?: { buckets: [string, string]; items: string[] };
+  /** Match only: the left items in authored order, and the right items. Right item i is choice letter i. */
+  match?: { lefts: string[]; rights: string[] };
+  /** Spot the mistake only: the conversation, line by line. Which pharmacist line is wrong is never sent. */
+  spot?: { lines: { who: 'pharmacist' | 'patient'; text: string }[] };
+  /** Who's due only: the vaccine and each patient card. Who is due is never sent. */
+  due?: { vaccine: string; patients: { name: string; detail: string }[] };
+  /** Build the answer only: the patient's line. The replies are the options. */
+  craft?: { patientLine: string };
 }
 export interface PublicReveal {
   answerLabel: string;
   answerToken: string;
+  /** Estimate only: the exact value, so a slider can travel to it. */
+  answerValue?: number;
+  /** Solo's thinking formats only: what the reveal teaches beyond the answer. Spot: the corrected line. Due: one reason
+   *  per patient card. Craft: why each reply works or falls flat. */
+  formatNotes?: { correction?: string; notes?: string[] };
   explanation: string;
   takeaway: string;
   citations: { label: string; url?: string }[];

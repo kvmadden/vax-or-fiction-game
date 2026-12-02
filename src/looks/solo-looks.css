@@ -1,0 +1,426 @@
+/* Solo play in a look (2026-11-12). The owner asked for the look picked on the landing screen to "carry throughout
+   everywhere", and solo play is the screen most people will see it on. Solo shares the phone's screens but draws its own
+   answer cards, its combined reveal, its takeaway and its close, which the room phone's look rules (scoped to
+   .room-frame) never touch. These rules dress those solo surfaces in each look's own vocabulary:
+   - Case file: the question on a cream case sheet with its red margin, answers as manila evidence tags in navy ink, the
+     verdict stamped on the finding sheet, scores on label-maker tape.
+   - Studio set: lit plates with a ring of marquee bulbs on the question and the verdict, answers lit from the top edge in
+     the towers' colours, scores on the console.
+   - 70s game show: each heading set clear of the app bar's stripes, answers as chunky solid tiles with a hard
+     drop, the cards in gold rims, scores on coloured tiles.
+   Every colour is a token or mixed from one in the look's own block. Words on paper or on a solid tile are navy, so every
+   run keeps AA (measured on the real pixels with tests/integration/look-contrast-meter.mjs). Spacing stays on the
+   4 to 64 scale. The one thing that moves, a 70s tile's press, stands still under reduced motion. */
+
+/* ---- Control tokens, one set per look (2026-11-13) ---------------------------------------------------------------
+   The format controls (sort chips and buckets, due cards, spot lines, craft replies, match tiles, order rows, the swipe
+   card, the slide and meter track) and the reveal's step buttons and verdict rows read the --ctl-* and --bd-* tokens
+   that src/styles/phone.css defines for Today. Redefining the set here is all a look needs to dress every present and
+   future format, so no format has a rule of its own below.
+   - Case file: manila tags in navy ink, like its answer choices, and the sheet's own words in navy.
+   - Studio set: lit plates with a gold rim and a soft glow.
+   - 70s game show: cream tiles in navy ink with a gold rim and a hard drop, like its answer tiles.
+   Words that name a side are mixed toward the look's ink, so they hold 4.5 to 1 on the fill they sit on. */
+:root[data-look="casefile"] {
+  --ctl-fill: var(--case-paper);
+  --ctl-fill-soft: var(--case-paper-shade);
+  --ctl-ink: var(--case-ink);
+  --ctl-ink-dim: var(--case-ink-soft);
+  --ctl-line: color-mix(in srgb, var(--case-ink) 55%, var(--case-paper));
+  --ctl-accent: var(--case-highlight);
+  --ctl-on-accent: var(--case-ink);
+  --ctl-true-ink: color-mix(in srgb, var(--color-answer-true) 70%, var(--case-ink));
+  --ctl-false-ink: color-mix(in srgb, var(--color-answer-false) 60%, var(--case-ink));
+  --ctl-lift: 0 6px 12px -8px color-mix(in srgb, var(--color-void) 85%, transparent);
+  --ctl-row-fill: var(--ctl-fill);
+  --ctl-rank-ink: var(--ctl-ink-dim);
+  --ctl-row-line: var(--ctl-line);
+}
+
+/* The verdict sheet is paper in Case file, so what sits straight on it takes the sheet's ink. */
+:root[data-look="casefile"] .solo-shell .phone-verdict-card {
+  --bd-ink: var(--case-ink);
+  --bd-dim: var(--case-ink-soft);
+  --bd-line: color-mix(in srgb, var(--case-ink) 50%, var(--case-paper));
+  --bd-accent: var(--case-stamp);
+  --bd-true-ink: color-mix(in srgb, var(--color-answer-true) 70%, var(--case-ink));
+  --bd-false-ink: color-mix(in srgb, var(--color-answer-false) 60%, var(--case-ink));
+}
+
+:root[data-look="studio"] {
+  --ctl-fill: var(--studio-face);
+  --ctl-fill-soft: color-mix(in srgb, var(--color-light) 6%, var(--studio-face));
+  --ctl-line: color-mix(in srgb, var(--color-gold) 45%, var(--color-film-border));
+  --ctl-lift: 0 0 var(--kit-space-16) -6px color-mix(in srgb, var(--color-gold) 55%, transparent);
+  --ctl-row-fill: var(--ctl-fill);
+  --ctl-rank-ink: var(--ctl-ink-dim);
+  --ctl-row-line: var(--ctl-line);
+}
+
+:root[data-look="seventies"] {
+  --ctl-fill: color-mix(in srgb, var(--color-light) 90%, var(--s70-gold));
+  --ctl-fill-soft: color-mix(in srgb, var(--color-light) 70%, var(--s70-gold));
+  --ctl-ink: var(--s70-on-color);
+  --ctl-ink-dim: color-mix(in srgb, var(--s70-on-color) 78%, var(--ctl-fill));
+  --ctl-line: var(--s70-gold);
+  --ctl-accent: var(--s70-gold);
+  --ctl-on-accent: var(--s70-on-color);
+  --ctl-true-ink: color-mix(in srgb, var(--color-answer-true) 70%, var(--s70-on-color));
+  --ctl-false-ink: color-mix(in srgb, var(--color-answer-false) 60%, var(--s70-on-color));
+  --ctl-lift: 0 4px 0 var(--s70-drop);
+  --ctl-row-fill: var(--ctl-fill);
+  --ctl-rank-ink: var(--ctl-ink-dim);
+  --ctl-row-line: var(--ctl-line);
+}
+
+/* Every control lifts the way its look lifts it. Zero specificity, so a control's own state keeps its shadow. */
+:where(.fmt-btn, .fmt-chip, .fmt-card, .fmt-reply, .fmt-match__item, .fmt-bubble--rx, .phone-order-step, .phone-reveal-continue, .phone-reveal-return) {
+  box-shadow: var(--ctl-lift);
+}
+
+/* ---- Case file ------------------------------------------------------------------------------------ */
+:root[data-look="casefile"] .solo-shell :is(.phone-vote-hero, .solo-reveal-question, .phone-takeaway-card, .solo-closing__takeaways) {
+  position: relative;
+  border: 0 !important;
+  border-radius: var(--kit-radius-4) !important;
+  background:
+    linear-gradient(90deg, transparent calc(var(--kit-space-16) + 6px), var(--case-margin) calc(var(--kit-space-16) + 6px) calc(var(--kit-space-16) + 8px), transparent calc(var(--kit-space-16) + 8px)),
+    linear-gradient(180deg, var(--case-paper-hi), var(--case-paper) 60%, var(--case-paper-shade)) !important;
+  box-shadow: 0 2px 0 var(--case-paper-shade), 0 16px 28px -14px color-mix(in srgb, var(--color-void) 85%, transparent) !important;
+  color: var(--case-ink) !important;
+}
+
+:root[data-look="casefile"] .solo-shell :is(.phone-vote-hero, .solo-reveal-question, .phone-takeaway-card, .solo-closing__takeaways) {
+  padding: var(--kit-space-16) var(--kit-space-16) var(--kit-space-16) var(--kit-space-32) !important;
+}
+
+:root[data-look="casefile"] .solo-shell :is(.phone-vote-hero, .solo-reveal-question, .phone-takeaway-card, .solo-closing__takeaways, .solo-topics .glass-group) * {
+  color: var(--case-ink) !important;
+}
+
+:root[data-look="casefile"] .solo-shell :is(.phone-takeaway-card, .solo-closing__takeaways) :is(p + p, p + p *) {
+  color: var(--case-ink-soft) !important;
+}
+
+:root[data-look="casefile"] .solo-shell .phone-question-kicker {
+  font-family: var(--kit-font-mono);
+}
+
+/* Gold words on paper become a gold highlighter swipe under navy, as on the room's sheets. */
+:root[data-look="casefile"] .solo-shell :is(.phone-vote-hero, .solo-reveal-question, .phone-takeaway-card, .solo-closing__takeaways) .vof-emphasis {
+  color: var(--case-ink) !important;
+  background: linear-gradient(180deg, transparent 12%, var(--case-highlight) 12% 92%, transparent 92%);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+:root[data-look="casefile"] .solo-shell .solo-topics .glass-group {
+  border: 0 !important;
+  border-radius: var(--kit-radius-4) !important;
+  background: linear-gradient(180deg, var(--case-paper-hi), var(--case-paper) 60%, var(--case-paper-shade)) !important;
+  box-shadow: 0 2px 0 var(--case-paper-shade), 0 16px 28px -14px color-mix(in srgb, var(--color-void) 85%, transparent) !important;
+}
+
+:root[data-look="casefile"] .solo-shell .solo-topics .glass-group > li + li::before {
+  background: var(--case-paper-line);
+}
+
+:root[data-look="casefile"] .solo-shell :is(.phone-takeaway-card, .solo-closing__takeaways) svg {
+  color: var(--case-stamp) !important;
+}
+
+/* The answers: manila evidence tags with cut corners on the left and the answer's colour down the right edge. */
+:root[data-look="casefile"] .solo-shell .phone-vote-choice {
+  --tag-ring: var(--color-accent-cobalt);
+  border: 0 !important;
+  border-radius: 0 var(--kit-radius-8) var(--kit-radius-8) 0 !important;
+  clip-path: polygon(var(--kit-space-16) 0, 100% 0, 100% 100%, var(--kit-space-16) 100%, 0 calc(100% - var(--kit-space-16)), 0 var(--kit-space-16));
+  background:
+    linear-gradient(90deg, transparent 0 calc(100% - var(--kit-space-12)), var(--tag-ring) calc(100% - var(--kit-space-12))),
+    linear-gradient(180deg, var(--case-paper-hi), var(--case-paper) 60%, var(--case-paper-shade)) !important;
+  box-shadow: 0 10px 20px -12px color-mix(in srgb, var(--color-void) 85%, transparent) !important;
+  color: var(--case-ink) !important;
+}
+
+:root[data-look="casefile"] .solo-shell .phone-vote-choice * {
+  color: var(--case-ink) !important;
+}
+
+:root[data-look="casefile"] .solo-shell .phone-vote-choice--true { --tag-ring: var(--color-vax); }
+:root[data-look="casefile"] .solo-shell .phone-vote-choice--false { --tag-ring: var(--color-fiction); }
+:root[data-look="casefile"] .solo-shell .phone-range-grid .phone-vote-choice { --tag-ring: var(--color-gold); }
+
+:root[data-look="casefile"] .solo-shell .phone-binary-choices .phone-vote-choice {
+  font-family: var(--kit-font-mono);
+  letter-spacing: 0.06em;
+}
+
+:root[data-look="casefile"] .solo-shell .phone-vote-choice[data-selected="true"] {
+  background:
+    linear-gradient(90deg, transparent 0 calc(100% - var(--kit-space-12)), var(--tag-ring) calc(100% - var(--kit-space-12))),
+    linear-gradient(180deg, var(--case-highlight), var(--case-highlight)) !important;
+}
+
+:root[data-look="casefile"] .solo-shell .phone-vote-choice:focus-visible {
+  clip-path: none;
+}
+
+/* The verdict: the finding sheet with the answer stamped in ink. */
+:root[data-look="casefile"] .solo-shell .phone-verdict-card {
+  border: 0 !important;
+  border-radius: var(--kit-radius-4) !important;
+  background: linear-gradient(180deg, var(--case-paper-hi), var(--case-paper) 60%, var(--case-paper-shade)) !important;
+  box-shadow: 0 2px 0 var(--case-paper-shade), 0 16px 28px -14px color-mix(in srgb, var(--color-void) 85%, transparent) !important;
+}
+
+/* Every word on the sheet is navy ink, except the stamp, the outcome line, the letter badge and the two pills, which keep their own. */
+:root[data-look="casefile"] .solo-shell .phone-verdict-card :not(.phone-verdict-answer[data-shape="pill"] .phone-canonical-verdict, .phone-reveal-outcome, .phone-verdict-letter, .solo-points, .phone-streak-bonus, .phone-streak-bonus *, .fmt-stamp, .fmt-reveal--sort *, .fmt-reveal--match *, .fmt-reveal--spot *, .fmt-reveal--due *, .fmt-reveal--craft *) {
+  color: var(--case-ink) !important;
+}
+
+/* The sort, match, spot, who's due and build reveals lay manila tiles on the sheet, so their words take the control ink. This outranks the sheet's ink rule above. The stamp keeps its own colour. */
+:root[data-look="casefile"] .solo-shell .phone-reveal-surface .phone-verdict-card .fmt-reveal[data-role="format-reveal"]:is(.fmt-reveal--sort, .fmt-reveal--match, .fmt-reveal--spot, .fmt-reveal--due, .fmt-reveal--craft) {
+  color: var(--ctl-ink) !important;
+}
+
+/* The slide and the myth meter reveal: on paper the track and the guess marker are drawn in ink, so the eye finds both at a glance. The track holds 3:1 on every tone of the sheet and the marker takes a paper edge so it reads over the track and the fill. */
+:root[data-look="casefile"] .solo-shell .phone-verdict-card .fmt-slide__track {
+  background: var(--case-track);
+}
+
+:root[data-look="casefile"] .solo-shell .phone-verdict-card .fmt-slide__fill {
+  background: var(--case-track-fill);
+}
+
+:root[data-look="casefile"] .solo-shell .phone-verdict-card .fmt-slide__pin--guess {
+  width: var(--kit-space-8);
+  height: var(--kit-space-32);
+  margin-left: calc(var(--kit-space-4) * -1);
+  border-radius: var(--kit-space-4);
+  background: var(--case-ink);
+  box-shadow: 0 0 0 2px var(--case-paper-hi);
+}
+
+:root[data-look="casefile"] .solo-shell .phone-verdict-card .fmt-slide__pin--guess span {
+  top: calc(100% + var(--kit-space-4));
+}
+
+:root[data-look="casefile"] .solo-shell .phone-verdict-card .phone-reveal-outcome {
+  color: var(--case-ink) !important;
+}
+
+/* Right and missed keep their colour on paper, deepened toward the ink so the line holds its contrast. */
+:root[data-look="casefile"] .solo-shell .phone-verdict-card .phone-reveal-outcome[data-outcome="right"] {
+  color: color-mix(in srgb, var(--color-vax) 45%, var(--case-ink)) !important;
+}
+
+:root[data-look="casefile"] .solo-shell .phone-verdict-card .phone-reveal-outcome[data-outcome="missed"] {
+  color: color-mix(in srgb, var(--color-fiction) 55%, var(--case-ink)) !important;
+}
+
+:root[data-look="casefile"] .solo-shell .phone-verdict-card .phone-verdict-answer[data-shape="pill"] .phone-canonical-verdict {
+  border: 6px double var(--case-stamp) !important;
+  border-radius: var(--kit-radius-8);
+  background: transparent !important;
+  color: var(--case-stamp) !important;
+  font-family: var(--kit-font-mono);
+  font-weight: 700;
+  box-shadow: none !important;
+  transform: rotate(var(--sticker-tilt));
+}
+
+:root[data-look="casefile"] .solo-shell .phone-verdict-letter {
+  background-color: var(--case-ink) !important;
+  color: var(--case-paper-hi) !important;
+}
+
+/* Points and the close's two numbers on label-maker tape. */
+:root[data-look="casefile"] .solo-shell :is(.solo-points, .solo-closing__stats li) {
+  border: 0 !important;
+  border-radius: var(--kit-radius-4) !important;
+  background-color: var(--case-tape) !important;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--color-void) 60%, transparent);
+  font-family: var(--kit-font-mono);
+}
+
+:root[data-look="casefile"] .solo-shell .phone-verdict-card .solo-points {
+  color: var(--color-gold) !important;
+}
+
+:root[data-look="casefile"] .solo-shell .phone-verdict-card .solo-points[data-sign='none'] {
+  color: var(--color-ink) !important;
+}
+
+:root[data-look="casefile"] .solo-shell .solo-closing__takeaways li::before {
+  color: var(--case-ink) !important;
+}
+
+:root[data-look="casefile"] .solo-shell .solo-closing__stats span {
+  color: var(--color-ink) !important;
+  font-family: var(--kit-font-mono);
+}
+
+/* The More button on paper keeps a ruled edge, so it reads as a button and not stray text. */
+:root[data-look="casefile"] .solo-shell .solo-more-button {
+  border: 1px solid var(--bd-line);
+}
+
+/* ---- Studio set ----------------------------------------------------------------------------------- */
+:root[data-look="studio"] .solo-shell :is(.phone-vote-hero, .solo-reveal-question, .phone-verdict-card, .phone-takeaway-card, .solo-closing__takeaways, .solo-topics .glass-group) {
+  border: var(--studio-card-border) dotted var(--studio-gold-hot) !important;
+  border-radius: var(--kit-radius-16) !important;
+  background: linear-gradient(180deg, var(--studio-face-top), var(--studio-face) 55%, var(--studio-face-low)) !important;
+  box-shadow: 0 0 var(--kit-space-24) -6px color-mix(in srgb, var(--color-gold) 55%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-light) 10%, transparent) !important;
+}
+
+:root[data-look="studio"] .solo-shell :is(.phone-vote-hero, .solo-reveal-question) {
+  padding: var(--kit-space-16) !important;
+}
+
+:root[data-look="studio"] .solo-shell :is(.phone-takeaway-card, .solo-closing__takeaways, .solo-topics .glass-group) {
+  border-style: solid !important;
+  border-width: 1px !important;
+  border-color: color-mix(in srgb, var(--color-gold) 40%, var(--color-film-border)) !important;
+}
+
+/* The answers, lit from the top edge in the towers' colours. */
+:root[data-look="studio"] .solo-shell .phone-vote-choice {
+  --studio-lamp: var(--color-accent-cobalt);
+  border-color: var(--studio-lamp) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--studio-lamp) 30%, var(--studio-face)), var(--studio-face) 60%, var(--studio-face-low)) !important;
+  box-shadow: inset 0 3px 0 var(--studio-lamp), 0 0 var(--kit-space-24) -6px var(--studio-lamp) !important;
+}
+
+:root[data-look="studio"] .solo-shell .phone-vote-choice--true { --studio-lamp: var(--studio-left); }
+:root[data-look="studio"] .solo-shell .phone-vote-choice--false { --studio-lamp: var(--studio-right); }
+:root[data-look="studio"] .solo-shell .phone-range-grid .phone-vote-choice { --studio-lamp: var(--color-gold); }
+
+:root[data-look="studio"] .solo-shell :is(.solo-points, .solo-closing__stats li) {
+  border-color: color-mix(in srgb, var(--color-gold) 40%, var(--color-film-border)) !important;
+  background: linear-gradient(180deg, var(--studio-console-top), var(--studio-console)) !important;
+}
+
+:root[data-look="studio"] .solo-shell .solo-closing__stats li {
+  box-shadow: inset 0 3px 0 var(--studio-meter);
+}
+
+/* ---- 70s game show -------------------------------------------------------------------------------- */
+:root[data-look="seventies"] .solo-shell :is(.phone-verdict-card, .phone-takeaway-card, .solo-closing__takeaways, .solo-topics .glass-group) {
+  border: var(--kit-space-4) solid var(--s70-gold) !important;
+  border-radius: var(--kit-radius-24) !important;
+  background-color: var(--s70-fill) !important;
+  box-shadow: 0 6px 0 var(--s70-drop) !important;
+}
+
+/* The answers: chunky solid tiles with a hard drop, words in navy. */
+:root[data-look="seventies"] .solo-shell .phone-vote-choice {
+  --s70-tile: var(--s70-gold);
+  border: 0 !important;
+  border-radius: var(--kit-radius-16) !important;
+  background: var(--s70-tile) !important;
+  box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--color-void) 22%, transparent), 0 6px 0 var(--s70-drop) !important;
+  color: var(--s70-on-color) !important;
+}
+
+:root[data-look="seventies"] .solo-shell .phone-vote-choice * {
+  color: var(--s70-on-color) !important;
+}
+
+:root[data-look="seventies"] .solo-shell .phone-vote-choice .phone-choice__key {
+  font-weight: 700;
+}
+
+:root[data-look="seventies"] .solo-shell .phone-vote-choice--true { --s70-tile: var(--s70-teal); }
+:root[data-look="seventies"] .solo-shell .phone-vote-choice--false { --s70-tile: var(--s70-orange); }
+:root[data-look="seventies"] .solo-shell .phone-option-list .phone-vote-choice:nth-child(3n + 1) { --s70-tile: var(--s70-teal); }
+:root[data-look="seventies"] .solo-shell .phone-option-list .phone-vote-choice:nth-child(3n + 2) { --s70-tile: var(--s70-gold); }
+:root[data-look="seventies"] .solo-shell .phone-option-list .phone-vote-choice:nth-child(3n + 3) { --s70-tile: var(--s70-orange); }
+
+:root[data-look="seventies"] .solo-shell .phone-vote-choice:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--color-void) 22%, transparent), 0 2px 0 var(--s70-drop) !important;
+}
+
+/* The set's own stripe bands run along the bottom of the phone, where solo's lists scroll, so they stay off solo's pages.
+   Each screen's heading drops below the stripes the app bar carries, so the kicker never sits on them. */
+:root[data-look="seventies"]:has(.solo-shell) .seventies-phone-band {
+  display: none;
+}
+
+:root[data-look="seventies"] .solo-shell :is(.phone-combined-screen > .phone-reveal-meta, .solo-closing__header, .solo-topics__intro) {
+  padding-top: var(--kit-space-16) !important;
+}
+
+/* The question's card starts below the stripes, so its top edge and rounded corners show whole. */
+:root[data-look="seventies"] .solo-shell .phone-vote-hero {
+  margin-top: var(--kit-space-16) !important;
+}
+
+/* The close's two numbers on solid tiles. */
+:root[data-look="seventies"] .solo-shell .solo-closing__stats li {
+  border: 0 !important;
+  border-radius: var(--kit-radius-16) !important;
+  background: var(--s70-teal) !important;
+  box-shadow: 0 6px 0 var(--s70-drop);
+}
+
+:root[data-look="seventies"] .solo-shell .solo-closing__stats li:nth-child(2) {
+  background: var(--s70-orange) !important;
+}
+
+:root[data-look="seventies"] .solo-shell .solo-closing__stats :is(strong, span) {
+  color: var(--s70-on-color) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-look="seventies"] .solo-shell .phone-vote-choice:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Forced colours: the system draws every card and button, so the looks' paper, tiles and lamps step aside. */
+@media (forced-colors: active) {
+  :root[data-look] .solo-shell :is(.phone-vote-hero, .solo-reveal-question, .phone-verdict-card, .phone-takeaway-card, .solo-closing__takeaways, .phone-vote-choice, .solo-points, .solo-closing__stats li, .solo-topics .glass-group) {
+    background: Canvas !important;
+    clip-path: none !important;
+    border: 1px solid CanvasText !important;
+    box-shadow: none !important;
+  }
+}
+
+/* On the shortest phones the 70s question card sits closer under the stripes, which is all the room a four-chip sort needs. */
+@media (max-height: 600px) {
+  :root[data-look="seventies"] .solo-shell .phone-vote-hero {
+    margin-top: var(--kit-space-4) !important;
+  }
+
+  :root[data-look="seventies"] body .phone-live-shell.solo-shell .phone-vote-hero {
+    padding-block: var(--kit-space-12) !important;
+  }
+}
+
+/* Case file's topic rows sit on paper, so a pressed or hovered row takes the highlighter and not the dark glass of Today. */
+@media (hover: hover) {
+  :root[data-look="casefile"] .phone-live-shell.solo-shell .solo-topic-list__row:hover:not(:disabled) {
+    background: var(--case-highlight);
+  }
+}
+
+:root[data-look="casefile"] .phone-live-shell.solo-shell .solo-topic-list__row:active:not(:disabled) {
+  background: var(--case-highlight);
+}
+
+/* Swipe keeps its claim on the card, so the question frame above it holds only the kicker. In the three drawn looks that
+   left an empty plate, so the frame steps aside and the kicker stands on the screen in the look's own accent. */
+:root[data-look]:not([data-look="today"]) .solo-shell .phone-vote-hero:has(> [data-role="question-stem"].sr-only):not(:has(> [data-role="phone-question-scenario"])) {
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  clip-path: none;
+}
+
+:root[data-look]:not([data-look="today"]) .solo-shell .phone-vote-hero:has(> [data-role="question-stem"].sr-only):not(:has(> [data-role="phone-question-scenario"])) * {
+  color: var(--color-gold) !important;
+  text-shadow: none;
+}

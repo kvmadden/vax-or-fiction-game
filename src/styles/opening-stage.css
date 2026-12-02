@@ -28,6 +28,20 @@
   box-sizing: border-box;
 }
 
+/* Short tablet/laptop viewports were clipping the bottom of the entry stack.
+   Keep the original art and all three routes; allow the document to grow when
+   text or the footer needs room instead of hiding the final controls. */
+@media (min-width: 601px) and (max-height: 800px) {
+  .entry-screen {
+    height: auto;
+    min-height: 100dvh;
+    justify-content: safe center;
+    /* On short tablets, reclaim enough vertical room for the footer without shrinking controls. */
+    gap: clamp(var(--kit-space-16), 2vh, var(--kit-space-24));
+    overflow-y: auto;
+  }
+}
+
 .entry-screen::after {
   content: "";
   position: absolute;
@@ -65,7 +79,8 @@
   border-radius: var(--kit-radius-full);
   background-color: var(--color-glass);
   background-image: linear-gradient(var(--color-film), var(--color-film));
-  color: var(--color-ink-dim);
+  /* Make the mute symbol legible without growing the 48px button. */
+  color: var(--color-ink-muted);
   cursor: pointer;
   box-shadow: var(--kit-rim), var(--kit-drop);
   transition: color 180ms ease, border-color 180ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -74,6 +89,7 @@
 .entry-audio-toggle svg {
   width: var(--kit-space-24);
   height: var(--kit-space-24);
+  stroke-width: 2.25;
 }
 
 .entry-audio-toggle:hover {
@@ -249,7 +265,8 @@
 }
 
 .entry-primary {
-  border: 0;
+  /* Reserve the same two border pixels as the outlined actions on short phones. */
+  border: 2px solid transparent;
   background-image: linear-gradient(160deg, var(--color-gold-light), var(--color-gold) 45%, var(--color-gold-dark));
   color: var(--color-on-gold);
   /* HB-14: the ring used to sit outside the box (a spread shadow), so the primary button read
@@ -259,11 +276,12 @@
 }
 
 .entry-secondary {
-  border: 1px solid var(--color-film-border);
-  background-color: var(--color-glass);
-  background-image: linear-gradient(var(--color-film), var(--color-film));
+  /* An outlined choice stays available without competing with Join's gold fill. */
+  border: 2px solid color-mix(in srgb, var(--color-ink) 42%, var(--color-film-border));
+  background-color: transparent;
+  background-image: none;
   color: var(--color-ink);
-  box-shadow: var(--kit-rim), var(--kit-drop);
+  box-shadow: none;
 }
 
 .entry-primary,
@@ -312,6 +330,19 @@
 @media (min-width: 1024px) and (min-aspect-ratio: 4 / 3) {
   .entry-actions {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .entry-actions .entry-solo {
+    grid-column: auto;
+  }
+}
+
+/* A3: a tablet has room for three deliberate side-by-side choices. Keep the host's
+   tall portrait stage rule below intact. Phones still stack vertically. */
+@media (min-width: 720px) and (max-width: 899px) {
+  .entry-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--kit-space-12);
   }
 
   .entry-actions .entry-solo {
@@ -1786,8 +1817,32 @@
     font-size: 18px;
   }
 
-  /* Join's gold ring sits inside the gap, so it gets the ring's width back and the three buttons read evenly spaced. */
-  .entry-actions .entry-primary {
-    margin-bottom: var(--kit-space-4);
+}
+
+/* 11/12 Kevin, phone Chrome: an iPhone SE in Chrome leaves about 375x548 once the address bar and
+   toolbar take their share, and the landing scrolled there (657 of 548). On short phone screens
+   only, the stack tightens its vertical rhythm one or two steps so the wordmark, tagline, all three
+   buttons, the site links and the credit fit one screen. Buttons stay at the 44px touch target.
+   Taller phones never match this query, so they keep the look they had. */
+@media (max-width: 600px) and (max-height: 620px) {
+  /* The column starts below the theme and sound buttons in the top corner, so the syringe on the
+     wordmark never sits under them (it did at 375x548). The wordmark gives back the space below. */
+  .entry-screen {
+    gap: var(--kit-space-16);
+    padding: var(--kit-space-64) var(--kit-space-24) var(--kit-space-16);
+  }
+
+  .entry-screen .entry-hero-art {
+    --wordmark-size: clamp(68px, min(30vw, 13svh), 230px);
+  }
+
+  .entry-actions {
+    gap: var(--kit-space-8);
+    margin-top: var(--kit-space-16);
+  }
+
+  .entry-actions button {
+    min-height: var(--kit-touch);
+    padding: var(--kit-space-8) var(--kit-space-16);
   }
 }

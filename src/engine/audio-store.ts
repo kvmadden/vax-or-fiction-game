@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { noteSfxStart, preloadSfx, sfxRepeats, sfxUrl, startSfx, stopSfx } from './sfx-engine';
 
 export interface AudioManifestTrack {
   path: string;
@@ -30,6 +31,8 @@ export interface MusicPlayOptions {
 
 export interface MusicTransitionOptions extends MusicPlayOptions {
   fadeDurationMs?: number;
+  /** Swap even when this role already plays (a theme changing the soundtrack under the same role). */
+  force?: boolean;
 }
 
 interface AudioState {
@@ -50,6 +53,8 @@ interface AudioActions {
   destroy: () => void;
   playMusic: (role: string, manifest: AudioManifest, options?: MusicPlayOptions) => Promise<void>;
   playSfx: (role: string, options?: { deck?: string; basePath?: string; volume?: number }) => Promise<void>;
+  /** Stops every effect still sounding (or all but `keep`), so nothing from a screen left behind plays on. */
+  stopSfx: (options?: { keep?: readonly string[] }) => void;
   playMusicForGeneration: (role: string, manifest: AudioManifest, options: MusicPlayOptions, generation: number) => Promise<void>;
   transitionMusic: (role: string, manifest: AudioManifest, options?: MusicTransitionOptions) => Promise<void>;
   stopMusic: () => void;
@@ -82,6 +87,8 @@ let musicTransitionGeneration = 0;
 let isDucking = false;
 let preDuckVolume = 1.0;
 const liveMusicElements = new Set<HTMLAudioElement>();
+/** Effects playing on the old element path (not decoded yet), so a stop reaches them too. */
+const fallbackSfx = new Set<HTMLAudioElement>();
 const playbackListeners = new Set<() => void>();
 const prefetchedPaths = new Set<string>();
 /** Beds warmed by prefetchMusic — playMusic reuses the element so first play is not a second loader. */
@@ -842,6 +849,7 @@ export const useAudioStore = create<AudioState & AudioActions>((set, get) => {
         // Host asked for silence now — abandon any soft-attack ramp and snap quiet.
         unmuteSoftAttackGeneration += 1;
         applyVolume();
+        get().stopSfx();
         return;
       }
       if (options?.unlock !== false) get().unlock();
@@ -859,6 +867,7 @@ export const useAudioStore = create<AudioState & AudioActions>((set, get) => {
       if (muted) {
         unmuteSoftAttackGeneration += 1;
         applyVolume();
+        get().stopSfx();
         return;
       }
       get().unlock();
@@ -889,6 +898,16 @@ export const useAudioStore = create<AudioState & AudioActions>((set, get) => {
             if (currentAudio) routeBed(currentAudio, 1);
           }
         } catch {}
+      }
+      // iOS opens its output only for a sound started inside the gesture itself, so the unlock plays one silent sample.
+      if (ctx && ctx.state !== 'running') {
+        try {
+          const silent = ctx.createBuffer(1, 1, ctx.sampleRate || 44_100);
+          const source = ctx.createBufferSource();
+          source.buffer = silent;
+          source.connect(ctx.destination);
+          source.start(0);
+        } catch { /* an engine without buffers still plays through elements */ }
       }
       set({ unlocked: true, audioCtx: ctx });
       if (pendingAutoplay) {
@@ -1110,13 +1129,20 @@ export const useAudioStore = create<AudioState & AudioActions>((set, get) => {
     },
 
     transitionMusic: async (role, manifest, options = {}) => {
+      // The bed asked for is already the one playing (2026-11-12): keep it going rather than restarting it, so music
+      // carries across a screen that wants the same bed (the solo topics, a page change inside the journey).
+      if (!options.force && get().role === role && get().status === 'playing' && currentAudio
+        && !currentAudio.paused && liveMusicElements.has(currentAudio) && !releasingBeds.has(currentAudio)
+        && !outgoingBeds.has(currentAudio)) {
+        return;
+      }
       const generation = ++musicTransitionGeneration;
       if (!graphReady()) cancelActiveDuck();
       const fadeMs = options.fadeDurationMs ?? 160;
       const activeRole = get().role;
       const swapping = Boolean(
         activeRole
-        && activeRole !== role
+        && (activeRole !== role || options.force)
         && (get().status === 'playing' || get().status === 'fading'),
       );
 
@@ -1311,12 +1337,32 @@ export const useAudioStore = create<AudioState & AudioActions>((set, get) => {
       const reducedMotion = typeof window !== 'undefined'
         && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
       if (!sfxAllowed(role, muted, reducedMotion)) return;
-      const src = `/assets/audio/vax-or-fiction/${role}.mp3`;
+      // One action, one sound: the same effect asked for again inside the same gesture is that gesture again.
+      if (sfxRepeats(role)) return;
+      noteSfxStart(role);
+      const volume = Math.min(1, Math.max(0, options.volume ?? 0.85));
+      // A decoded effect starts on the audio clock through the master stage, with no element to load (2026-11-12).
+      if (audioCtx && audioCtx.state !== 'closed') {
+        if (audioCtx.state === 'suspended' && !pageHidden()) audioCtx.resume().catch(() => {});
+        ensureShowGraph(audioCtx);
+        if (startSfx(audioCtx, gainNode ?? audioCtx.destination, role, volume)) return;
+        void preloadSfx([role], audioCtx);
+      }
+      const src = sfxUrl(role);
       try {
         const audio = new Audio(src);
-        audio.volume = Math.min(1, Math.max(0, options.volume ?? 0.85));
+        audio.volume = volume;
+        fallbackSfx.add(audio);
+        audio.addEventListener('ended', () => fallbackSfx.delete(audio), { once: true });
         await audio.play().catch(() => {});
       } catch {}
+    },
+    stopSfx: (options) => {
+      stopSfx(options);
+      for (const audio of [...fallbackSfx]) {
+        try { audio.pause(); } catch { /* ignore */ }
+        fallbackSfx.delete(audio);
+      }
     },
     duck: (durationMs = 2000, duckVolume = 0.2) => {
       const targetDuck = Math.min(1, Math.max(0, duckVolume));
@@ -1450,4 +1496,46 @@ export function applyOnlineMeetingMutePolicy(): void {
   }
   const audio = useAudioStore.getState();
   if (!audio.muted) audio.setMuted(true, { persist: false, unlock: false });
+}
+
+function pageHidden(): boolean {
+  return typeof document !== 'undefined' && document.visibilityState === 'hidden';
+}
+
+/** Beds this page paused when it was hidden, played again when it comes back. */
+const pausedForHidden = new Set<HTMLAudioElement>();
+let suspendedForHidden = false;
+
+/**
+ * A page sent to the background (another app, the lock screen, another tab) goes quiet and picks up where it left off
+ * on return (2026-11-12). Effects still sounding are stopped rather than paused, since they belonged to the moment
+ * that was left. The audio clock is suspended, so a bed's fade or a duck resumes exactly where it was.
+ */
+export function handleAudioVisibility(hidden: boolean) {
+  if (hidden) {
+    useAudioStore.getState().stopSfx();
+    for (const element of liveMusicElements) {
+      if (!element.paused) {
+        pausedForHidden.add(element);
+        try { element.pause(); } catch { /* ignore */ }
+      }
+    }
+    if (audioCtx && audioCtx.state === 'running') {
+      suspendedForHidden = true;
+      audioCtx.suspend().catch(() => {});
+    }
+    return;
+  }
+  if (audioCtx && suspendedForHidden) audioCtx.resume().catch(() => {});
+  suspendedForHidden = false;
+  for (const element of [...pausedForHidden]) {
+    pausedForHidden.delete(element);
+    // A bed released while the page was away stays released.
+    if (!liveMusicElements.has(element)) continue;
+    element.play().catch(() => {});
+  }
+}
+
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('visibilitychange', () => handleAudioVisibility(document.visibilityState === 'hidden'));
 }

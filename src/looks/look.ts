@@ -2,19 +2,20 @@ import { createContext, useContext } from "react";
 import { DEFAULT_PATTERNS } from "./patterns/pattern-setting";
 
 /**
- * Show looks (VOF-93). The host picks one in setup: Today, Studio set, Case file or 70s game show. Today is the
- * default for a first game, carries no art, and is what every phone, solo round and site page shows. The three
- * other looks are CSS layers scoped by `data-look` on the root plus small drawn SVG pieces, and each has a
- * picture on the big screen.
+ * Show looks (VOF-93), and since 2026-11-12 the device's own look. There are four: Today, Studio set, Case file and
+ * 70s game show. Today is the default, carries no art, and is what a device that never picked shows. The three other
+ * looks are CSS layers scoped by `data-look` on the root plus small drawn SVG pieces, and each has a picture on the big
+ * screen.
  *
- * Which look a page shows is decided in one place per surface:
- * - The host page takes the URL flag `?look=` first (a testing override at load), then the pick this device
- *   remembered, then Today. A pick made in setup applies at once and is the only thing remembered. The flag is
- *   never written to the device, so a test link cannot change a host's next game.
- * - A phone takes the URL flag, then the look the room state carries, then Today. The room state carries the host's look
- *   only once the production relay allows the key (network/room-look.ts), and until then a phone shows Today. A phone
- *   never reads the host's remembered pick, and a phone that does not know a look always falls back to Today.
- * - Solo and every other page show Today.
+ * One pick per device (the owner's ruling of 2026-11-12: "option to switch theme on the main landing screen and have it
+ * carry throughout everywhere"). The landing screen's look control and the host's setup Look screen write the same
+ * remembered pick (REMEMBERED_LOOK_KEY), and every page reads it:
+ * - The landing screen, solo play (every question format, the reveal and the results), the site pages and the host page
+ *   take the URL flag `?look=` first (a testing override at load), then the pick this device remembered, then Today. The
+ *   flag is never written to the device, so a test link cannot change what the device remembers.
+ * - A phone in a room takes the URL flag, then the look the room state carries, so a hosted game wears the host's look on
+ *   every phone, then this device's own pick, then Today. The room state carries the host's look only once the
+ *   production relay allows the key (network/room-look.ts), and until then a phone wears its own pick.
  *
  * Topic patterns (VOF-94) ride in the same context: `patterns` says whether the question's topic draws as a soft
  * texture behind the words. They are on in every look, Today included, and the host can switch them off in setup
@@ -109,7 +110,7 @@ function browserStorage(): LookStorage | null {
 }
 
 /**
- * The look this device's host picked for an earlier game, or null when none was picked or storage is blocked.
+ * The look this device picked, on the landing screen or in host setup, or null when none was picked or storage is blocked.
  * Leave `storage` out to use the browser's own, or pass null for none.
  */
 export function readRememberedLook(storage: LookStorage | null = browserStorage()): LookId | null {
@@ -130,17 +131,17 @@ export function rememberLook(look: LookId, storage: LookStorage | null = browser
   }
 }
 
-/** The host page's look at load: the flag, then the remembered pick, then Today. */
+/** The look at load of every page but a room phone (landing, solo, site pages, the host): the flag, then the remembered pick, then Today. */
 export function resolveHostLook(sources: { flag: LookId | null; remembered: LookId | null }): LookId {
   return sources.flag ?? sources.remembered ?? DEFAULT_LOOK;
 }
 
 /**
- * A phone's look: the flag, then the look the room state carries (null when it carries none or one this build does not
- * know), then Today. The host's remembered pick is never consulted on a phone.
+ * A phone's look in a room: the flag, then the look the room state carries (null when it carries none or one this build
+ * does not know), so every phone wears the host's look, then this device's own pick, then Today.
  */
-export function resolvePhoneLook(sources: { flag: LookId | null; room?: LookId | null }): LookId {
-  return sources.flag ?? sources.room ?? DEFAULT_LOOK;
+export function resolvePhoneLook(sources: { flag: LookId | null; room?: LookId | null; remembered?: LookId | null }): LookId {
+  return sources.flag ?? sources.room ?? sources.remembered ?? DEFAULT_LOOK;
 }
 
 /* ---- What a page's components read ----------------------------------------------------------------- */
@@ -159,7 +160,7 @@ export function lookValue(look: LookId, search: string, patterns: boolean = DEFA
   return { look, stageArt: artFor("stage", flag), phoneArt: artFor("phone", flag), patterns };
 }
 
-/** Outside a look root every component reads Today, so an unwrapped page, a solo round and a site page carry no picture. Topic patterns stay on. */
+/** Outside a look root every component reads Today, so an unwrapped page carries no picture. Topic patterns stay on. */
 export const TODAY_VALUE: LookValue = { look: "today", stageArt: "drawn", phoneArt: "drawn", patterns: DEFAULT_PATTERNS };
 
 export const LookContext = createContext<LookValue>(TODAY_VALUE);

@@ -8,7 +8,10 @@ import { useLookPicture } from "./use-look-picture";
  * and then `/look-art/<look>-phone.webp` (9:16) takes its place once it has decoded, with the wash alone while it loads
  * and for no longer than PICTURE_WAIT_MS. A picture that arrives after that waits for a beat the phone's page does not
  * announce (look-beat.ts), so the phone keeps its drawn set until its backdrop next mounts.
- * Coordinates are a 390 by 844 phone. The art anchors to the top and covers wider and taller screens.
+ * Coordinates are a 390 by 844 phone. The art anchors to the top and covers wider and taller screens. What belongs to the bottom edge
+ * (the studio's floor lip, the case file's desk edge, the 70s bottom stripes) is a second, small drawing anchored to the bottom
+ * (PhoneFoot), so it shows on the 548, 664 and 745 tall phones that crop the top-anchored canvas, and sits at the real bottom of a
+ * taller one (backgrounds pass, 2026-11-13).
  */
 
 const PW = 390;
@@ -47,8 +50,6 @@ const StudioPhone: React.FC = () => (
     <g className="studio-tower studio-tower--right">
       {PHONE_TOWER.map((y, i) => <rect key={y} className={`studio-tower__seg studio-tower__seg--${i % 4}`} x={PW - 11} y={y} width="8" height="12" rx="2" />)}
     </g>
-    <rect className="studio-floor__lip-glow" x="0" y={PH - 64} width={PW} height="10" />
-    <rect className="studio-floor__lip" x="0" y={PH - 60} width={PW} height="2" />
     <g className="studio-marquee">
       <rect className="studio-marquee__rail" x="4" y="2" width={PW - 8} height="14" rx="7" />
       {PHONE_BULBS.map((x, i) => (
@@ -81,9 +82,37 @@ const SeventiesPhone: React.FC = () => (
     <g className="seventies-phone-band">
       {[0, 1, 2, 3].map((i) => <rect key={i} className={`seventies-band seventies-band--${i}`} x="0" y={i * 6} width={PW} height="5" />)}
     </g>
-    <g className="seventies-phone-band seventies-phone-band--bottom">
-      {[0, 1, 2, 3].map((i) => <rect key={i} className={`seventies-band seventies-band--${3 - i}`} x="0" y={PH - 24 + i * 6} width={PW} height="5" />)}
-    </g>
+  </svg>
+);
+
+const FOOT = 64;
+
+/** The bottom edge of each look's phone set, anchored to the bottom of the screen whatever its height. */
+const PhoneFoot: React.FC<{ look: "studio" | "casefile" | "seventies" }> = ({ look }) => (
+  <svg className="look-art look-art--foot" data-foot={look} viewBox={`0 0 ${PW} ${FOOT}`} preserveAspectRatio="xMidYMax slice" focusable="false">
+    {look === "studio" ? (
+      <>
+        <rect className="studio-floor__lip-glow" x="0" y={FOOT - 22} width={PW} height="10" />
+        <rect className="studio-floor__lip" x="0" y={FOOT - 18} width={PW} height="2" />
+      </>
+    ) : null}
+    {look === "casefile" ? (
+      <>
+        <defs>
+          <pattern id="case-foot-dots" width="18" height="18" patternUnits="userSpaceOnUse">
+            <circle className="case-dot" cx="9" cy="9" r="1.3" />
+          </pattern>
+        </defs>
+        <rect className="case-desk" x="0" y={FOOT - 28} width={PW} height="28" />
+        <rect className="case-desk__dots" x="0" y={FOOT - 28} width={PW} height="28" fill="url(#case-foot-dots)" />
+        <rect className="case-folder__edge" x="0" y={FOOT - 28.5} width={PW} height="0.1" />
+      </>
+    ) : null}
+    {look === "seventies" ? (
+      <g className="seventies-phone-band seventies-phone-band--bottom">
+        {[0, 1, 2, 3].map((i) => <rect key={i} className={`seventies-band seventies-band--${3 - i}`} x="0" y={FOOT - 24 + i * 6} width={PW} height="5" />)}
+      </g>
+    ) : null}
   </svg>
 );
 
@@ -101,6 +130,7 @@ export const LookPhoneArt: React.FC = React.memo(() => {
             {look === "studio" ? <StudioPhone /> : null}
             {look === "casefile" ? <CasePhone /> : null}
             {look === "seventies" ? <SeventiesPhone /> : null}
+            {look === "studio" || look === "casefile" || look === "seventies" ? <PhoneFoot look={look} /> : null}
           </>
         )}
       </div>

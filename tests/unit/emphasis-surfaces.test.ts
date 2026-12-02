@@ -3,6 +3,7 @@
 // splitter's rules, the shipped phrases against it, the host, solo and room phone surfaces, and the room wire that
 // carries the phrases since the 20260929140000 relay migration.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
@@ -16,6 +17,7 @@ import { projectPublicQuestion, projectPublicReveal } from '../../src/network/pr
 import type { AttendeeState, PublicRoomState } from '../../src/network/protocol';
 import { ClosingPodium } from '../../src/phone/ClosingPodium';
 import { closingTakeawayLines } from '../../src/phone/closing-takeaways';
+import { PhoneClosing } from '../../src/phone/PhoneClosing';
 import { PhoneReveal } from '../../src/phone/PhoneReveal';
 import { PhoneVote } from '../../src/phone/PhoneVote';
 import { RevealStamp } from '../../src/phone/RevealStamp';
@@ -200,6 +202,41 @@ const roomAttendee: AttendeeState = {
   sessionId: 'run-room', registered: true, nickname: 'Ada', team: null, vote: null, result: null,
   score: 250, correct: 2, answered: 3, accuracy: 67, bestStreak: 2, rank: 1, totalParticipants: 4, commitments: [],
 };
+
+test('standard solo recap keeps highlighted takeaways in one shrinkable text cell', () => {
+  const takeaway = 'The rate of adults getting vaccinated was 45% last season.';
+  const room = {
+    phase: 'closing',
+    reveal: {
+      answerLabel: 'Round complete',
+      answerToken: 'closing',
+      explanation: 'Takeaways',
+      takeaway,
+      takeawayLineEmphasis: [['45%']],
+      citations: [],
+    },
+  } as unknown as PublicRoomState;
+  const html = renderToStaticMarkup(React.createElement(PhoneClosing, {
+    attendee: roomAttendee, room, solo: true, outcomes: [false],
+  }));
+  const cell = html.match(/<li[^>]*data-role="phone-closing-takeaway"[^>]*>([\s\S]*?)<\/li>/)?.[1];
+  assert.ok(cell, 'a regular solo close renders its takeaway');
+  assert.match(cell, /^<span class="solo-closing__takeaway-copy">/, 'the whole sentence is one shrinkable grid cell');
+  assert.match(cell, /class="vof-emphasis vof-emphasis--body"/, 'the authored emphasis stays inline');
+  assert.equal(cell.replace(/<[^>]*>/g, ''), takeaway, 'the clinical wording stays exactly the same');
+});
+
+test('standard solo recap styles are loaded and keep long highlighted lines inside their grid cell', () => {
+  const css = readFileSync(new URL('../../src/styles/solo.css', import.meta.url), 'utf8');
+  const rule = css.match(/\.solo-closing__takeaway-copy\s*\{([^}]+)\}/)?.[1];
+  assert.ok(rule, 'the class rendered by PhoneClosing has a style rule');
+  assert.match(rule, /min-width:\s*0\s*;/, 'the text grid child can shrink');
+  assert.match(rule, /max-width:\s*100%\s*;/, 'the text does not exceed its grid column');
+  assert.match(rule, /overflow-wrap:\s*anywhere\s*;/, 'unbroken highlighted text can wrap');
+  assert.match(rule, /text-wrap:\s*pretty\s*;/, 'short last lines receive browser wrapping help');
+  const suite = readFileSync(new URL('../../src/solo/SoloSuite.tsx', import.meta.url), 'utf8');
+  assert.match(suite, /import ['"]\.\.\/styles\/solo\.css['"]/, 'the solo route imports the CSS');
+});
 
 test('a room phone marks the stem on its vote screen, on the claim a stamp lands on, and in the recap over a lettered stamp', () => {
   const binary = vaxOrFictionDeck.questions.find((entry) => entry.id === 'q24')!;

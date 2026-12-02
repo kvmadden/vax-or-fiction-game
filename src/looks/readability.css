@@ -1,0 +1,98 @@
+/* Readability in every look (owner review of the Look sheet, 2026-11-12). He asked about padding, the question text
+   lifting off its background, a backer card behind the question, and the TRUE and FALSE labels sitting high in their tiles.
+   Each fix applies everywhere the element appears: the host's big screen, the room phone and solo play.
+
+   1. Backer card. Today holds its stage words over a navy scrim and Case file sets them on a case sheet. Studio set and the
+      70s game show put the question straight on their busy sets, so here the question sits on a translucent navy card with
+      a soft border and a light blur where the browser has it. Its hold is deep enough that body text keeps 4.5 to 1 over the
+      brightest part of the set behind it (measured with tests/integration/look-contrast-meter.mjs). With less transparency
+      asked for, the card is solid.
+   2. Text lift. A soft drop shadow under the question's words, tuned per look: dark under light words, a faint light edge
+      under Case file's navy ink on paper. It separates the words without glowing.
+   3. Padding. The card gives the question at least 16 px of inner margin on a phone and 24 to 32 px on the big screen.
+   4. Vertical alignment (src/styles/readability.css, since it holds in Today too). A true or false card reserves room under its label for the tally the reveal fills in, so before
+      the reveal the label sat above the card's middle in every look. The label now sits at the middle until the tally
+      arrives, by a transform, so the card's box (and the beat-stable layout) is unchanged. */
+
+/* ---- 1 and 3: the backer card ---------------------------------------------------------------------- */
+:root:is([data-look="studio"], [data-look="seventies"]) {
+  --look-backer: color-mix(in srgb, var(--color-stage-deep) 84%, transparent);
+  --look-backer-border: color-mix(in srgb, var(--color-light) 14%, transparent);
+}
+
+/* The big screen: the question's own copy block, on every kind. */
+:root:is([data-look="studio"], [data-look="seventies"]) body .question-shell .question-show-frame:is(.question-show-frame--binary, .question-show-frame--estimate, .question-show-frame--order, .question-show-frame--myth-among-three, .question-show-frame--which-patient) .question-stage-copy {
+  position: relative;
+  isolation: isolate;
+  padding: var(--kit-space-24) var(--kit-space-32);
+}
+
+:root:is([data-look="studio"], [data-look="seventies"]) body .question-shell[data-format='portrait'] .question-show-frame:is(.question-show-frame--binary, .question-show-frame--estimate, .question-show-frame--order, .question-show-frame--myth-among-three, .question-show-frame--which-patient) .question-stage-copy {
+  padding: var(--kit-space-16) var(--kit-space-24);
+}
+
+:root:is([data-look="studio"], [data-look="seventies"]) body .question-shell .question-show-frame .question-stage-copy::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 1px solid var(--look-backer-border);
+  border-radius: var(--kit-radius-24);
+  background: var(--look-backer);
+  box-shadow: 0 24px 40px -24px color-mix(in srgb, var(--color-void) 80%, transparent);
+}
+
+/* The phone: the room phone's question and its reveal claim, and solo's question on the 70s set (solo's Studio set question
+   already sits on its lit plate). */
+:root:is([data-look="studio"], [data-look="seventies"]) .phone-live-shell.room-frame :is(.phone-vote-hero, .stamp-claim),
+:root[data-look="seventies"] .phone-live-shell.solo-shell :is(.phone-vote-hero, .solo-reveal-question) {
+  padding-top: var(--kit-space-16) !important;
+  padding-inline: var(--kit-space-16) !important;
+  border: 1px solid var(--look-backer-border);
+  border-radius: var(--kit-radius-16);
+  background: var(--look-backer) !important;
+}
+
+/* A question card on the phone keeps 16 px under its words. The reveal's claim keeps the room it already reserves for its stamp. */
+:root:is([data-look="studio"], [data-look="seventies"]) .phone-live-shell.room-frame .phone-vote-hero,
+:root[data-look="seventies"] .phone-live-shell.solo-shell :is(.phone-vote-hero, .solo-reveal-question) {
+  padding-bottom: var(--kit-space-16) !important;
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  /* Only the big screen's card blurs: it is a pseudo element with nothing inside it, so no running animation ever sits under
+     a filter (the VOF-88 frame rate rule). The phone's cards hold their words in their own boxes, so they rely on the hold. */
+  :root:is([data-look="studio"], [data-look="seventies"]) body .question-shell .question-show-frame .question-stage-copy::before {
+    -webkit-backdrop-filter: blur(var(--kit-space-8));
+    backdrop-filter: blur(var(--kit-space-8));
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root:is([data-look="studio"], [data-look="seventies"]) {
+    --look-backer: var(--color-stage-deep);
+  }
+}
+
+/* ---- 2: the text lift, per look (Today's lives in src/styles/readability.css) ----------------------- */
+:root[data-look="studio"] body .question-shell .question-show-frame .question-stage-copy :is(h1, [data-comp-id="statement"]),
+:root[data-look="studio"] .phone-live-shell :is(.phone-vote-stem, .solo-reveal-stem, .stamp-claim__text) {
+  text-shadow: 0 2px 8px color-mix(in srgb, var(--color-void) 70%, transparent);
+}
+
+:root[data-look="seventies"] body .question-shell .question-show-frame .question-stage-copy :is(h1, [data-comp-id="statement"]),
+:root[data-look="seventies"] .phone-live-shell :is(.phone-vote-stem, .solo-reveal-stem, .stamp-claim__text) {
+  text-shadow: 0 3px 0 color-mix(in srgb, var(--color-void) 60%, transparent);
+}
+
+/* Navy ink on paper lifts with a faint light edge under it instead of a shadow. */
+:root[data-look="casefile"] body .question-shell .question-show-frame .question-stage-copy :is(h1, [data-comp-id="statement"]),
+:root[data-look="casefile"] .phone-live-shell :is(.phone-vote-stem, .solo-reveal-stem, .stamp-claim__text) {
+  text-shadow: 0 1px 0 color-mix(in srgb, var(--color-light) 60%, transparent);
+}
+
+/* On the 70s phone the app bar's stripes hang 16 px below the bar, so the room phone's question card starts a step lower and
+   its top edge never meets them. */
+:root[data-look="seventies"] .phone-live-shell.room-frame .phone-vote-hero {
+  margin-top: var(--kit-space-8);
+}
