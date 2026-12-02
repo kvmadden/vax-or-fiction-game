@@ -19,6 +19,16 @@
     <link rel="preload" href="/assets/fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/assets/fonts/ibm-plex-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/src/styles/site-404.css" />
+    <!--
+      The device's remembered look (the same key the app writes, src/looks/look.ts REMEMBERED_LOOK_KEY), so this page wears
+      it. A look the app does not know, or storage that is blocked, leaves Today.
+    -->
+    <script>
+      try {
+        var look = (localStorage.getItem('vof:show-look') || '').trim().toLowerCase();
+        if (look === 'studio' || look === 'casefile' || look === 'seventies') document.documentElement.setAttribute('data-look', look);
+      } catch (e) { /* Today */ }
+    </script>
   </head>
   <body>
     <main class="site-404">
@@ -34,7 +44,7 @@
         <h1 class="site-404-title">That page is the myth.</h1>
         <p class="site-404-sub">Wrong link, or a typo. This page does not exist.</p>
         <div class="site-404-actions">
-          <a class="site-404-primary" href="/">Back to the game</a>
+          <a class="site-404-primary" href="/">Home</a>
           <a class="site-404-secondary" href="/about">Read the About page</a>
         </div>
       </div>

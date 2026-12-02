@@ -1,0 +1,126 @@
+/* Motion pass (2026-11-12): how screens move.
+
+   1. Page to page. The landing page and /play are separate documents. /play's first screen rises and fades in once
+      as it loads (vof-page-in below).
+   2. Solo step to step. src/ui/view-transition.ts wraps each solo step in a view transition and sets data-vt on the
+      root. While it runs, the header bar and the footer button are their own layers, so they hold still and morph in
+      place (the shared elements). The screen content slides and crossfades. Everything left in the root layer, which is
+      the backdrop and its doodle art, drifts a few pixels against it, so the art reads as a layer behind the words.
+   3. Without view transitions, PhoneLayout's own crossfade plays instead.
+   4. The doodle art's scroll parallax lives with the art, in src/looks/patterns/patterns.css.
+
+   Only transform and opacity move, every move is 200 to 340ms on an ease-out, and reduced motion turns all of it off.
+   Nothing here changes how a screen looks at rest. */
+
+:root {
+  --vt-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --vt-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --vt-content-ms: 300ms;
+  --vt-exit-ms: 200ms;
+  --vt-backdrop-ms: 340ms;
+}
+
+/* Page to page uses no cross-document view transition. In Chromium for Testing a /play load that arrived through one
+   stopped running requestAnimationFrame, and that could not be ruled out on a real phone before showing it. /play's
+   first screen rises in on its own instead (vof-page-in, set by SoloSuite for one beat on load). */
+:root.vof-page-in #root {
+  animation: vt-content-in var(--vt-content-ms) var(--vt-ease) both;
+}
+
+/* ---- Shared elements, only while a solo step is moving ---------------------------------------------------------- */
+
+:root[data-vt] .solo-shell .phone-app-bar {
+  view-transition-name: vof-bar;
+}
+
+:root[data-vt] .solo-shell .phone-app-footer {
+  view-transition-name: vof-footer;
+}
+
+:root[data-vt] .solo-shell .phone-app-content {
+  view-transition-name: vof-content;
+}
+
+::view-transition-group(*) {
+  animation-duration: var(--vt-content-ms);
+  animation-timing-function: var(--vt-ease);
+}
+
+/* The content: the old screen lifts away quickly, the new one rises in behind it. Back to the topics runs the other way. */
+::view-transition-old(vof-content) {
+  animation: vt-content-out var(--vt-exit-ms) var(--vt-ease-exit) both;
+}
+
+::view-transition-new(vof-content) {
+  animation: vt-content-in var(--vt-content-ms) var(--vt-ease) both;
+}
+
+:root[data-vt="back"]::view-transition-old(vof-content) {
+  animation-name: vt-content-out-back;
+}
+
+:root[data-vt="back"]::view-transition-new(vof-content) {
+  animation-name: vt-content-in-back;
+}
+
+/* The root holds the backdrop and the doodle art. It drifts a third as far as the content, a touch larger so no edge shows. */
+:root[data-vt]::view-transition-old(root) {
+  animation: vt-backdrop-out var(--vt-backdrop-ms) var(--vt-ease) both;
+}
+
+:root[data-vt]::view-transition-new(root) {
+  animation: vt-backdrop-in var(--vt-backdrop-ms) var(--vt-ease) both;
+}
+
+:root[data-vt="back"]::view-transition-old(root) {
+  animation-name: vt-backdrop-out-back;
+}
+
+:root[data-vt="back"]::view-transition-new(root) {
+  animation-name: vt-backdrop-in-back;
+}
+
+@keyframes vt-content-out {
+  to { opacity: 0; transform: translateY(-12px); }
+}
+
+@keyframes vt-content-in {
+  from { opacity: 0; transform: translateY(16px); }
+}
+
+@keyframes vt-content-out-back {
+  to { opacity: 0; transform: translateY(12px); }
+}
+
+@keyframes vt-content-in-back {
+  from { opacity: 0; transform: translateY(-16px); }
+}
+
+@keyframes vt-backdrop-out {
+  from { transform: scale(1.02); }
+  to { opacity: 0; transform: translateY(-4px) scale(1.02); }
+}
+
+@keyframes vt-backdrop-in {
+  from { opacity: 0; transform: translateY(6px) scale(1.02); }
+  to { transform: scale(1); }
+}
+
+@keyframes vt-backdrop-out-back {
+  from { transform: scale(1.02); }
+  to { opacity: 0; transform: translateY(4px) scale(1.02); }
+}
+
+@keyframes vt-backdrop-in-back {
+  from { opacity: 0; transform: translateY(-6px) scale(1.02); }
+  to { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  :root.vof-page-in #root {
+    animation: none !important;
+  }
+}

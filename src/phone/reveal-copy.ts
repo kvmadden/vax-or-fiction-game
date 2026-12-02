@@ -34,6 +34,7 @@ export function revealTeaching(reveal: PublicReveal, question?: PublicQuestion |
 export function describeAnswer(reveal: PublicReveal, question?: PublicQuestion | null): AnswerCopy {
   const kind = question?.kind ?? 'binary';
   const option = question?.options.find((candidate) => candidate.token === reveal.answerToken);
+  if (kind === 'binary' && question?.format === 'swipe') return { kind, eyebrow: null, letter: null, tone: reveal.answerToken === 'false' ? 'fiction' : 'vax', text: reveal.answerToken === 'false' ? 'FICTION' : 'FACT' };
   if (kind === 'binary') return { kind, eyebrow: null, letter: null, tone: reveal.answerToken === 'false' ? 'fiction' : 'vax', text: reveal.answerToken === 'false' ? 'FALSE' : 'TRUE' };
   if ((kind === 'myth-among-three' || kind === 'which-patient') && option?.text) {
     const [eyebrow] = reveal.answerLabel.split(' · ');
@@ -54,6 +55,14 @@ export function describeAnswer(reveal: PublicReveal, question?: PublicQuestion |
 export function describeResult(result: AttendeeState['result'] | undefined, question?: PublicQuestion | null, { withPoints = true }: { withPoints?: boolean } = {}): string {
   if (!result) return "You didn't answer this one";
   const options = question?.options ?? [];
+  // The interactive formats say what the player did in that format's own words.
+  const own = question?.kind === 'sort' ? 'Your sort'
+    : question?.kind === 'match' ? 'Your pairs'
+      : question?.kind === 'due' ? 'Your calls'
+        : question?.kind === 'spot' ? 'Your pick'
+          : question?.kind === 'craft' ? 'Your reply'
+      : question?.format === 'swipe' ? `You swiped ${result.choice === 'false' ? 'FICTION' : 'FACT'}` : null;
+  if (own) return withPoints && result.isCorrect && result.points > 0 ? `${own} ✓ · +${result.points}` : `${own} ${result.isCorrect ? '✓' : '×'}`;
   if (!result.isCorrect) return `${question?.kind === 'order' ? 'Your order' : `You said ${describeChoice(result.choice, options)}`} ×`;
   const label = options.find((option) => option.token === result.choice)?.label || formatChoice(result.choice);
   const said = question?.kind === 'order' ? 'Your order' : `You said ${label}`;

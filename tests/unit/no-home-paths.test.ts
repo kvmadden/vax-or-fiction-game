@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import test from "node:test";
 
-// No file in the repo names a home folder. A home path in a doc is noise and gives away the machine it was written on, so a path
+// No tracked file names a home folder. A home path in a doc is noise and gives away the machine it was written on, so a path
 // on the machine is written from the home folder as ~ (the same path, which a shell still expands), and a link to a file in
 // this repo starts with a slash, which GitHub reads from the repo root. The patterns are built from pieces so this file
 // does not match itself.
@@ -27,18 +28,23 @@ const ENCODED_HOME = new RegExp(["projects/", "-", "Users", "-", "[A-Za-z]"].joi
 const namesHome = (line: string) => [HOME_PATH, VOLUME_HOME, ESCAPED_HOME, LINUX_HOME, WINDOWS_HOME, ENCODED_HOME].some((pattern) => pattern.test(line));
 const BINARY = /\.(?:png|jpe?g|gif|webp|avif|ico|mp3|m4a|wav|ogg|mp4|woff2?|ttf|otf|pdf|zip|gz)$/i;
 
-// Walks the working tree rather than asking git, so the check also runs on a plain copy with no .git folder.
+// The files git tracks, or every file in the working tree when the copy has no .git folder (a plain download), so
+// the check runs either way. Ignored local output (reports, scratch) is never read from a checkout.
 const SKIP_DIRS = new Set([".git", "node_modules", "dist", "coverage", ".vite"]);
-function repoFiles(dir: string): string[] {
+function walk(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name)) out.push(...repoFiles(resolve(dir, entry.name)));
+      if (!SKIP_DIRS.has(entry.name)) out.push(...walk(resolve(dir, entry.name)));
     } else if (entry.isFile()) {
       out.push(relative(repoRoot, resolve(dir, entry.name)));
     }
   }
   return out;
+}
+function repoFiles(root: string): string[] {
+  if (!existsSync(resolve(root, ".git"))) return walk(root);
+  return execFileSync("git", ["ls-files", "-z"], { cwd: root, maxBuffer: 64 * 1024 * 1024 }).toString("utf8").split("\0").filter(Boolean);
 }
 
 test("no file in the repo names a home folder", () => {
@@ -147,7 +153,12 @@ const proseFindings = (line: string) => [
   ...(namesPrivate(line) ? ["a private name"] : []),
 ];
 
-test("READMEs and docs name no machine path, private name or loopback address", () => {
+// The development repository keeps agent notes in .agents/, a folder that never ships. Its README and docs are internal
+// notes, and the public export runs this same scan on everything it publishes, so the prose scan runs only in the
+// public copy.
+const DEVELOPMENT_COPY = existsSync(resolve(repoRoot, ".agents"));
+
+test("READMEs and docs name no machine path, private name or loopback address", { skip: DEVELOPMENT_COPY && "development copy: the export gate scans what ships" }, () => {
   const prose = repoFiles(repoRoot).filter((file) => PROSE.test(file));
   assert.ok(prose.includes("README.md") && prose.length > 5, `the scan sees the prose (${prose.length} files)`);
   const read = (file: string) => readFileSync(resolve(repoRoot, file), "utf8").split("\n");

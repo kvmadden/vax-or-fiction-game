@@ -5,14 +5,21 @@ import type { PatternFamilyId } from "./families";
 
 export const STEM_FAMILY: Readonly<Record<string, PatternFamilyId>> = {
   "017b9c5a": "big-picture", // flagship:q17
-  "2bff616c": "big-picture", // flagship:q20 flagship-r2:q20
+  "2bff616c": "big-picture", // flagship:q20 flagship-r2:q20 solo:flagship-r2:q20
   "3b506b7a": "big-picture", // season-2:q6
   "04bbafb2": "big-picture", // season-2:q7
   "4271c487": "big-picture", // season-2:q15
   "951e3956": "big-picture", // season-2:q20
+  "6e32a956": "big-picture", // solo-new:meter-flu-shot-flu
+  "7f145625": "big-picture", // solo-new:meter-measles-vaccine-danger
+  "32be4cb7": "big-picture", // solo:flagship:q17
+  "9b0d1b4f": "big-picture", // solo:season-2:q7
+  "831f49d8": "big-picture", // solo:season-2:q20
   "8a2a9a13": "egg", // art-of-the-offer:q7
   "bb154cfc": "egg", // flagship:q14 flagship-r2:q14
   "e4ee64fa": "egg", // influenza:q3
+  "51c5fab6": "egg", // solo:art-of-the-offer:q7
+  "47c6d100": "egg", // solo:vax-or-fiction:q18
   "e97b326b": "egg", // vax-or-fiction:q18
   "01a77f9a": "flu", // art-of-the-offer:q12
   "67e8677a": "flu", // influenza:q1
@@ -22,16 +29,21 @@ export const STEM_FAMILY: Readonly<Record<string, PatternFamilyId>> = {
   "e8586ee5": "flu", // influenza:q7
   "951a63e6": "flu", // influenza:q8
   "a896ca37": "flu", // season-2:q2
+  "5ffb1b5e": "flu", // solo-new:due-flu
+  "23346628": "flu", // solo-new:spot-flu-protection solo-new:spot-counter-rsv-flu solo-new:spot-say-pneumo
+  "3889b97f": "flu", // solo:influenza:q8
+  "9b1d9a31": "flu", // solo:season-2:q2
   "08b234c7": "flu", // vax-or-fiction:q19
   "bad2c9b3": "flu", // vax-or-fiction:q25
   "6da82de2": "flu", // vax-or-fiction:q29
   "d5d6ca33": "flu", // vax-or-fiction:q30
   "26440b95": "flu", // vax-or-fiction:q33
-  "b6ac2d75": "flu", // vax-or-fiction:q35
+  "b6ac2d75": "flu", // vax-or-fiction:q35 solo:vax-or-fiction:q35
   "b9696803": "heart", // influenza:q6
-  "699cd0b8": "heart", // season-2:q1
+  "699cd0b8": "heart", // season-2:q1 solo:season-2:q1
   "c633a2cf": "heart", // season-2:q3
   "75589b03": "heart", // season-2:q11
+  "ba6396a8": "heart", // solo:vax-or-fiction:q2
   "55f861a6": "heart", // vax-or-fiction:q2 flagship:q3 flagship-r2:q3
   "e47868ed": "hepatitis-b", // art-of-the-offer:q18
   "da21104d": "hepatitis-b", // flagship:q1 flagship-r2:q1
@@ -44,8 +56,14 @@ export const STEM_FAMILY: Readonly<Record<string, PatternFamilyId>> = {
   "9f9483e0": "hepatitis-b", // hepatitis-b:q6
   "11ffe5b3": "hepatitis-b", // hepatitis-b:q7
   "a73388a8": "hepatitis-b", // hepatitis-b:q8
+  "1ad4f198": "hepatitis-b", // solo:art-of-the-offer:q18
+  "90cbfd96": "hepatitis-b", // solo:flagship-r2:q1
+  "a71f712f": "hepatitis-b", // solo:flagship-r2:q9
+  "62b85652": "hepatitis-b", // solo:hepatitis-b:q2
+  "2b52b9ca": "hepatitis-b", // solo:hepatitis-b:q6
+  "312ee536": "hepatitis-b", // solo:hepatitis-b:q8
   "eb255e5e": "hepatitis-b", // vax-or-fiction:q10 flagship:q15 flagship-r2:q15
-  "8cd9a2c5": "hepatitis-b", // vax-or-fiction:q12 flagship:q18 flagship-r2:q18
+  "8cd9a2c5": "hepatitis-b", // vax-or-fiction:q12 flagship:q18 flagship-r2:q18 solo:vax-or-fiction:q12
   "4f802d2c": "hpv", // art-of-the-offer:q20
   "b3467c5b": "hpv", // hpv:q1
   "91052466": "hpv", // hpv:q2
@@ -57,9 +75,15 @@ export const STEM_FAMILY: Readonly<Record<string, PatternFamilyId>> = {
   "b0944b1f": "hpv", // hpv:q8
   "3403bede": "hpv", // season-2:q9
   "34cfa08b": "hpv", // season-2:q18
+  "96ba78e0": "hpv", // solo:art-of-the-offer:q20
+  "d87f2d34": "hpv", // solo:hpv:q2
+  "6362c2d3": "hpv", // solo:hpv:q5
+  "68d0daac": "hpv", // solo:hpv:q8
+  "fa01315d": "hpv", // solo:season-2:q9
+  "f3fe7c72": "hpv", // solo:vax-or-fiction:q4
   "56847a42": "hpv", // vax-or-fiction:q4 flagship:q5 flagship-r2:q5
   "a3ad8260": "hpv", // vax-or-fiction:q9 flagship:q12 flagship-r2:q12
-  "3ae6c164": "hpv", // vax-or-fiction:q23
+  "3ae6c164": "hpv", // vax-or-fiction:q23 solo:vax-or-fiction:q23
   "0fb665dc": "newborns", // art-of-the-offer:q10
   "f38a1a06": "newborns", // art-of-the-offer:q13
   "185aa3da": "newborns", // art-of-the-offer:q14
@@ -67,6 +91,10 @@ export const STEM_FAMILY: Readonly<Record<string, PatternFamilyId>> = {
   "a785b626": "newborns", // rsv:q5
   "376dc2dc": "newborns", // season-2:q5
   "155fffb0": "newborns", // season-2:q10
+  "2b296c81": "newborns", // solo:art-of-the-offer:q13
+  "89b5ee98": "newborns", // solo:art-of-the-offer:q14
+  "b0a883be": "newborns", // solo:season-2:q5
+  "7bd25a25": "newborns", // solo:tdap:q6
   "f62c9d88": "newborns", // tdap:q1
   "78ecf906": "newborns", // tdap:q6
   "e2d1002a": "newborns", // vax-or-fiction:q8 flagship:q11 flagship-r2:q11
@@ -82,10 +110,16 @@ export const STEM_FAMILY: Readonly<Record<string, PatternFamilyId>> = {
   "d0516137": "one-visit", // co-administration:q2
   "ed3eadd8": "one-visit", // co-administration:q3
   "871306e1": "one-visit", // co-administration:q4
-  "684c7311": "one-visit", // co-administration:q7
+  "684c7311": "one-visit", // co-administration:q7 solo:co-administration:q7
   "1c96cefb": "one-visit", // flagship:q8 flagship-r2:q8
   "e913b5f7": "one-visit", // rsv:q8
   "cd95424c": "one-visit", // season-2:q19
+  "210a500d": "one-visit", // solo:art-of-the-offer:q4
+  "0fcfc822": "one-visit", // solo:art-of-the-offer:q5
+  "485e330a": "one-visit", // solo:co-administration:q2
+  "5f3146b7": "one-visit", // solo:flagship-r2:q8
+  "16f1d177": "one-visit", // solo:rsv:q8
+  "c755a117": "one-visit", // solo:vax-or-fiction:q17
   "65f5a928": "one-visit", // vax-or-fiction:q17
   "413dbd64": "pneumococcal", // flagship:q10 flagship-r2:q10
   "332ba5cd": "pneumococcal", // pneumococcal:q1
@@ -93,10 +127,14 @@ export const STEM_FAMILY: Readonly<Record<string, PatternFamilyId>> = {
   "c93e4620": "pneumococcal", // pneumococcal:q4
   "38b759fa": "pneumococcal", // pneumococcal:q5
   "1e2d69e6": "pneumococcal", // pneumococcal:q6
-  "802cc846": "pneumococcal", // pneumococcal:q7
+  "802cc846": "pneumococcal", // pneumococcal:q7 solo:pneumococcal:q7
   "04e8885c": "pneumococcal", // pneumococcal:q8
   "1066e68a": "pneumococcal", // season-2:q4
   "2c355c9f": "pneumococcal", // season-2:q14
+  "84841f6c": "pneumococcal", // solo:pneumococcal:q4
+  "55215995": "pneumococcal", // solo:pneumococcal:q6
+  "fad4a4d1": "pneumococcal", // solo:pneumococcal:q8
+  "8f4d441e": "pneumococcal", // solo:season-2:q4
   "611bdebd": "pneumococcal", // vax-or-fiction:q1 flagship:q2 flagship-r2:q2
   "cbd5ee37": "pneumococcal", // vax-or-fiction:q7
   "23745846": "pneumococcal", // vax-or-fiction:q14
@@ -110,7 +148,10 @@ export const STEM_FAMILY: Readonly<Record<string, PatternFamilyId>> = {
   "c340776a": "rsv", // rsv:q7
   "4a2cc92c": "rsv", // season-2:q13
   "9490b30f": "rsv", // season-2:q17
-  "35b89572": "rsv", // vax-or-fiction:q5 flagship:q6 flagship-r2:q6
+  "049ca316": "rsv", // solo:rsv:q2
+  "92ad5dc4": "rsv", // solo:rsv:q3
+  "f5d8233a": "rsv", // solo:rsv:q6
+  "35b89572": "rsv", // vax-or-fiction:q5 flagship:q6 flagship-r2:q6 solo:vax-or-fiction:q5
   "599a36cd": "rsv", // vax-or-fiction:q21
   "28cc1ac3": "rsv", // vax-or-fiction:q34
   "3b1a7137": "shingles", // art-of-the-offer:q8
@@ -126,18 +167,32 @@ export const STEM_FAMILY: Readonly<Record<string, PatternFamilyId>> = {
   "db9332cf": "shingles", // shingles:q6
   "f44b7c85": "shingles", // shingles:q7
   "3f3d76fe": "shingles", // shingles:q8
+  "b547b1a2": "shingles", // solo-new:due-shingles
+  "4d241c0a": "shingles", // solo:art-of-the-offer:q19
+  "a923edd0": "shingles", // solo:season-2:q12
+  "436e0432": "shingles", // solo:shingles:q5
+  "0f9c0440": "shingles", // solo:shingles:q6
+  "535eae38": "shingles", // solo:shingles:q7
+  "ab2abcb9": "shingles", // solo:shingles:q8
+  "1a03b298": "shingles", // solo:vax-or-fiction:q3
   "239e59d0": "shingles", // vax-or-fiction:q3 flagship:q4 flagship-r2:q4
   "99b97cb1": "shingles", // vax-or-fiction:q6 flagship:q7 flagship-r2:q7
-  "6b7aeb9d": "shingles", // vax-or-fiction:q11 flagship:q16 flagship-r2:q16
+  "6b7aeb9d": "shingles", // vax-or-fiction:q11 flagship:q16 flagship-r2:q16 solo:vax-or-fiction:q11
   "92c8a65e": "shingles", // vax-or-fiction:q13
   "08c2d4ee": "shingles", // vax-or-fiction:q20
+  "8ef518ce": "storage", // solo:vax-or-fiction:q36
   "8f0fae69": "storage", // vax-or-fiction:q28
   "d02d4421": "storage", // vax-or-fiction:q36
   "d356e93e": "tetanus", // season-2:q16
+  "0de442e2": "tetanus", // solo-new:due-tetanus
+  "527946ca": "tetanus", // solo:season-2:q16
+  "65635991": "tetanus", // solo:tdap:q2
+  "bf1a9a35": "tetanus", // solo:tdap:q3
+  "375ba644": "tetanus", // solo:tdap:q8
   "adf447f3": "tetanus", // tdap:q2
   "50b0e8cd": "tetanus", // tdap:q3
   "3fa0cd96": "tetanus", // tdap:q4
-  "f176eee7": "tetanus", // tdap:q5
+  "f176eee7": "tetanus", // tdap:q5 solo:tdap:q5
   "666babe8": "tetanus", // tdap:q7
   "33d2f11a": "tetanus", // tdap:q8
   "4e3fb1a1": "tetanus", // vax-or-fiction:q27
@@ -146,6 +201,9 @@ export const STEM_FAMILY: Readonly<Record<string, PatternFamilyId>> = {
   "e5b7599b": "what-to-say", // art-of-the-offer:q16
   "2cf96e05": "what-to-say", // co-administration:q5
   "51b41603": "what-to-say", // co-administration:q8
+  "6e911b73": "what-to-say", // solo-new:craft-say-flu-from-shot solo-new:craft-flu-never-sick solo-new:craft-counter-pneumo
+  "54574137": "what-to-say", // solo:co-administration:q5 solo:art-of-the-offer:q1
+  "1356e042": "what-to-say", // solo:co-administration:q8
   "f918442a": "what-to-say", // vax-or-fiction:q15
   "e2e90534": "what-to-say", // vax-or-fiction:q16
 };

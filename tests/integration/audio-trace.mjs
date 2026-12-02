@@ -40,10 +40,9 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Windows in which a run must make no music at all. */
 const SILENT_WINDOWS = {
   teams: [{ label: 'Teams before the host unmutes', from: null, to: 'unmute with M' }],
-  'solo-sound': [{ label: 'the topic list after a close', from: 'back to topics', graceMs: 1_500 }],
-  'solo-run': [{ label: 'the topic list after a close', from: 'back to topics', graceMs: 1_500 }],
-  'solo-climb': [{ label: 'the topic list after a close', from: 'back to topics', graceMs: 1_500 }],
-  'solo-best': [{ label: 'the topic list after a close', from: 'back to topics', graceMs: 1_500 }],
+  // Solo's topic list used to be a silent window after a close. Kevin's ruling of 2026-11-12 ("Is the music carrying
+  // throughout too?") gives the topics their own bed, so with sound on solo has no silent window. That the music
+  // carries is checked step by step in tests/integration/solo-audio.test.mjs.
 };
 /** The ruled checks. On a full run each must be judged (pass or fail) somewhere, or the trace proves nothing. */
 const RULED_CHECKS = ['revealFade', 'stingDuck', 'stingOverStart', 'noDuck', 'swaps', 'closingLoops', 'closingGap', 'silentWindow', 'silent', 'soloWarm', 'lyricSync', 'lyricAnchor', 'lyricRestsWhenSilent'];

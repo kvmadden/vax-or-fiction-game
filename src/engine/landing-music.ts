@@ -42,6 +42,60 @@ let sourceNode: MediaElementAudioSourceNode | null = null;
  */
 let attempt = 0;
 
+/**
+ * The music journey (2026-11-12, src/engine/journey-music.ts). `lastHardStop` remembers whether the track was playing
+ * when the entry screen's own buttons cut it, so a move that stays in this page can take that cut back and fade the
+ * track out under the next bed instead. `keepThroughUnmount` lets the landing track play on while the entry screen
+ * unmounts for another page of the journey (About and the site pages).
+ */
+let lastHardStop: { at: number; wasPlaying: boolean } | null = null;
+let keepThroughUnmount = false;
+let lifecycleMounts = 0;
+const HAND_OFF_WINDOW_MS = 250;
+
+const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+/** Keep the landing track playing through the entry screen's next unmount (a move to another page in the journey). */
+export function keepLandingMusicThroughUnmount() {
+  keepThroughUnmount = true;
+}
+
+/** True while the landing track is audible or fading in. */
+export function landingMusicAudible(): boolean {
+  return Boolean(useLandingMusicStore.getState().playing && element && !element.paused);
+}
+
+/**
+ * Takes back a hardStop from this same tap and fades the track out over `fadeMs` instead, so the next bed can come in
+ * under it. Returns true when the track was playing, which means the player had music on.
+ */
+export function handOffLandingMusic(fadeMs = FADE_MS): boolean {
+  const cut = lastHardStop;
+  lastHardStop = null;
+  const recent = cut && clock() - cut.at < HAND_OFF_WINDOW_MS;
+  const audible = landingMusicAudible();
+  if (!element || (!audible && !(recent && cut?.wasPlaying))) return false;
+  const audio = element;
+  const myAttempt = ++attempt;
+  clearFade();
+  useLandingMusicStore.setState({ playing: false });
+  if (audio.paused) audio.play().catch(() => {});
+  const target = resolveFadeTarget(audio);
+  if (target.kind === 'none') {
+    audio.pause();
+    return true;
+  }
+  fadeTo(target, 0, fadeMs, () => myAttempt === attempt, () => {
+    if (myAttempt === attempt) audio.pause();
+  });
+  return true;
+}
+
+/** Starts the landing track inside a tap, fading in, unless it already plays. */
+export function startLandingMusic() {
+  if (!useLandingMusicStore.getState().playing) useLandingMusicStore.getState().toggle();
+}
+
 function clearFade() {
   if (fadeHandle !== null) {
     clearInterval(fadeHandle);
@@ -277,6 +331,7 @@ export const useLandingMusicStore = create<LandingMusicState & LandingMusicActio
   },
 
   hardStop: () => {
+    lastHardStop = { at: clock(), wasPlaying: Boolean(get().playing && element && !element.paused) };
     // Orphans any in-flight play()/fade from the attempt this interrupts, so a late .then or
     // .catch from it can never resurrect this element after the page is on its way out.
     attempt += 1;
@@ -303,9 +358,20 @@ export function useLandingMusicLifecycle() {
   const hardStop = useLandingMusicStore((state) => state.hardStop);
   useEffect(() => {
     window.addEventListener('pagehide', hardStop);
+    lifecycleMounts += 1;
     return () => {
       window.removeEventListener('pagehide', hardStop);
-      hardStop();
+      lifecycleMounts -= 1;
+      // Settled a microtask later: React's development double mount runs this cleanup and the next mount back to
+      // back, and a track the journey just started for this screen must not be cut by that rehearsal.
+      queueMicrotask(() => {
+        if (lifecycleMounts > 0) return;
+        if (keepThroughUnmount) {
+          keepThroughUnmount = false;
+          return;
+        }
+        hardStop();
+      });
     };
   }, [hardStop]);
 }

@@ -11,6 +11,9 @@
 | `/play` | `SoloSuite` | One player, no room, no network |
 | `/about`, `/disclaimer`, `/privacy`, `/terms`, `/credits` | Site pages | Each its own chunk |
 | `/admin` | `Admin` | Signed-in archive of finished games (optional Supabase backend only) |
+| `/debrief` | `DebriefPage` | The facilitator debrief over the sample room, in its own chunk |
+
+The landing page, `/play` and the site pages share in-page navigation through `JourneyRoot`, so music can carry from one to the next. The room screens load their own suites.
 
 ## One authoritative host
 
@@ -46,8 +49,8 @@ the relays.
 
 ## Solo
 
-`SoloSuite` runs the same store and the phone's own vote and reveal screens in one page, with no room and no network
-calls. Topic decks load on demand. The dealer (`src/solo/dealer.ts`) and the question-bank metadata it reads are
+`SoloSuite` isolates the game store on the solo path and runs the phone's own vote and reveal screens in one page, with no
+room and no network calls. Topic decks load on demand. The dealer (`src/solo/dealer.ts`) and the question-bank metadata it reads are
 described in `docs/QUESTION-BANK.md`.
 
 ## Admin archive

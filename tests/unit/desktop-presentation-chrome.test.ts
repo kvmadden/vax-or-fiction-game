@@ -170,6 +170,11 @@ test("entry, reconnect, and facilitator-press share hover and 44px team chip", (
   const css = presentationBundle();
   assert.match(css, /\.entry-primary:hover:not\(:disabled\)/);
   assert.match(css, /\.entry-secondary:hover:not\(:disabled\)/);
+  // Only Join is filled. The two alternatives keep readable outlines and existing actions.
+  assert.match(css, /\.entry-secondary \{[^}]*border:\s*2px solid[^}]*background-color:\s*transparent;[^}]*background-image:\s*none;[^}]*box-shadow:\s*none;/);
+  // Give the gold primary the same border footprint, with no extra mobile-only gap.
+  assert.match(css, /\.entry-primary \{[^}]*border:\s*2px solid transparent;/);
+  assert.doesNotMatch(css, /\.entry-actions \.entry-primary \{[^}]*margin-bottom:/);
   assert.match(css, /\.entry-actions button:focus-visible/);
   const entry = fs.readFileSync(path.resolve(process.cwd(), "src/screens/Entry.tsx"), "utf8");
   assert.match(entry, /tapUi\(\); onJoin\(\)/);

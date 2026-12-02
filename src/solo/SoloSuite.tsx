@@ -4,8 +4,10 @@ import { SOLO_HOLDS, SOLO_TOPICS, type SoloTopic } from '../data/decks/topics';
 import { PhoneScreens, type PhoneLink } from '../phone/PhoneSuite';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { tapPrimary, tapUi } from '../engine/audio-cues';
+import { useAudioStore } from '../engine/audio-store';
 import { useGameStore } from '../store/game-store';
 import { SoloTopics } from './SoloTopics';
+import { SoloSoundToggle } from './SoloSoundToggle';
 import {
   SOLO_DEVICE_ID, SOLO_ROOM_ID, dealTopicRound, isolateSoloStore, loadSoloPool, projectSolo, recordSoloVote, revealSoloAnswer, soloOutcomes, soloOutcomesDetailed, soloStep, soloStreak,
   startSoloRound, takeSoloStep, type SoloPool,
@@ -19,7 +21,12 @@ import { SoloPaceRecap } from './pace/SoloPaceRecap';
 import { perfectRoundTotal } from '../eggs/perfect-round/perfect-round';
 import { PerfectRoundReward } from '../eggs/perfect-round/PerfectRoundReward';
 import '../styles/solo.css';
+import '../styles/solo-formats.css';
 import '../eggs/perfect-round/perfect-round-reward.css';
+import { useSoloBackdrops, warmFirstBackdrop, warmPatternLayer, settleWithin } from '../looks/patterns/warm-tiles';
+import { useLook } from '../looks/look';
+import { useQuietViewer } from '../looks/patterns/quiet-viewer';
+import { withViewTransition } from '../ui/view-transition';
 
 // Solo play (VOF-44): one person, the game store running in this page, the phone screens fed straight from it. There is
 // no room, no relay and no presentation, so nothing here opens a connection. PresentationSuite is never mounted.
@@ -28,9 +35,21 @@ interface SoloRound { topic: SoloTopic; pool: SoloPool; ids: string[] }
 
 const STEP_LABELS = { next: 'Next question', score: 'See your score' } as const;
 
+/** How long a tapped answer holds its highlight before the reveal (2026-11-12). Short enough to read as one gesture. */
+const SOLO_PICK_HOLD_MS = 180;
+/** The longest a topic tap waits for its first tile before the first question paints without it (decoration never holds a tap hostage). */
+const FIRST_ART_WAIT_MS = 900;
+
 // 9.2's ten-question gate: a topic with too few playable questions stays off the picker. Static, so it costs
 // nothing to compute up front -- see dealer.ts's estimatedPlayableCount for the one-question overcount this can
 // carry, which never flips the gate given today's margins.
+// /play's first screen rises in once as the page loads (motion pass, 2026-11-12, src/styles/view-transitions.css).
+if (typeof document !== 'undefined') {
+  const root = document.documentElement;
+  root.classList.add('vof-page-in');
+  window.setTimeout(() => root.classList.remove('vof-page-in'), 700);
+}
+
 const PICKER_TOPICS = SOLO_TOPICS.filter((topic) => passesSoloPickerGate(topic.id, estimatedPlayableCount(topic.picks, SOLO_HOLDS)));
 
 export const SoloSuite: React.FC = () => {
@@ -78,21 +97,58 @@ export const SoloSuite: React.FC = () => {
     if (ids.length === 0) {
       setRound(null);
       setError("That topic didn't load. Try another one.");
-      return;
+      return null;
     }
     setPlayIndex((current) => ({ ...current, [topic.id]: index + 1 }));
     setOrderHistory((current) => ({ ...current, [topic.id]: [...(current[topic.id] ?? []), ids] }));
     setRound({ topic, pool, ids });
     setError(null);
+    return ids;
+  };
+  // A topic's pool and its first tile start loading on the first sign of a tap (finger down, hover, focus), and the tap itself waits
+  // for them, capped, before the first question paints. So the first question is drawn with its art on its first frame instead of
+  // bare with the art fading in over the words (backgrounds pass, 2026-11-13).
+  const { patterns } = useLook();
+  const quietViewer = useQuietViewer();
+  const drawsArt = patterns && !quietViewer;
+  const prepared = useRef(new Map<string, Promise<SoloPool>>());
+  const prepare = (topic: SoloTopic): Promise<SoloPool> => {
+    let pending = prepared.current.get(topic.id);
+    if (!pending) {
+      pending = loadSoloPool(topic).then((pool) => {
+        if (drawsArt) {
+          const byId = new Map(pool.questions.map((question) => [question.id, question.statement]));
+          void warmFirstBackdrop(pool.sequence.map((id) => byId.get(id)));
+        }
+        return pool;
+      });
+      prepared.current.set(topic.id, pending);
+      // A failed load is not remembered, so the next tap tries again.
+      pending.catch(() => prepared.current.delete(topic.id));
+    }
+    return pending;
+  };
+  const dealInView = (topic: SoloTopic, pool: SoloPool) => {
+    withViewTransition(() => {
+      deal(topic, pool);
+    });
   };
   const open = async (topic: SoloTopic) => {
     tapUi();
     setLoadingId(topic.id);
     setError(null);
     try {
-      deal(topic, await loadSoloPool(topic));
+      const pool = await prepare(topic);
+      if (drawsArt) {
+        const byId = new Map(pool.questions.map((question) => [question.id, question.statement]));
+        await settleWithin(warmFirstBackdrop(pool.sequence.map((id) => byId.get(id))), FIRST_ART_WAIT_MS);
+      }
+      // Motion pass (2026-11-12): every solo step is one view transition where the browser has them (ui/view-transition.ts).
+      dealInView(topic, pool);
     } catch {
-      setError("That topic didn't load. Check your connection, then reload the page.");
+      // Browsers may keep a failed dynamic import cached for this page, even after reconnecting.
+      // The picker's Try again control starts a fresh page so the deck can be requested again.
+      setError("That topic didn't load. Check your connection, then choose Try again to reload.");
     } finally {
       setLoadingId(null);
     }
@@ -137,7 +193,50 @@ export const SoloSuite: React.FC = () => {
     return index < 0 || PICKER_TOPICS.length < 2 ? null : (PICKER_TOPICS[(index + 1) % PICKER_TOPICS.length] ?? null);
   }, [round]);
 
-  if (!round) return <><AudioPlayer solo idle /><SoloTopics topics={PICKER_TOPICS} loadingId={loadingId} error={error} onOpen={open} /></>;
+  // The answer a finger is on (2026-11-12): caught at the document before React's own handler, so the pick can light
+  // up for a beat before the reveal replaces it.
+  const pickedRef = useRef<Element | null>(null);
+  // Bumped whenever a round starts or ends, so an answer still waiting on its beat never lands in another round.
+  const roundToken = useRef(0);
+  useEffect(() => { roundToken.current += 1; }, [round]);
+  useEffect(() => {
+    const catchPick = (event: Event) => {
+      pickedRef.current = event.target instanceof Element ? event.target.closest('[data-choice], [data-action="submit-order"]') : null;
+    };
+    document.addEventListener('click', catchPick, true);
+    return () => document.removeEventListener('click', catchPick, true);
+  }, []);
+  // The verdict lands in the hand too: a short buzz for right, a double for missed, where the phone can buzz. iOS Safari
+  // has no navigator.vibrate, so there it is simply skipped.
+  const revealKey = state.phase === 'explaining' ? view.roomState.questionData?.questionInstanceId ?? null : null;
+  const revealRight = view.attendeeState?.result?.isCorrect ?? null;
+  useEffect(() => {
+    if (!revealKey || revealRight === null) return;
+    const vibrate = typeof navigator !== 'undefined' ? navigator.vibrate?.bind(navigator) : undefined;
+    try { vibrate?.(revealRight ? 12 : [18, 60, 18]); } catch { /* a blocked buzz is no loss */ }
+  }, [revealKey, revealRight]);
+  // Perf pass (2026-11-12): the round's pattern tiles load while its first question is read, not as each question shows. The
+  // round's statements and whether this screen is a reveal also pick every screen's picture, so none repeats back to back.
+  const roundStatements = useMemo(() => {
+    if (!round) return null;
+    const byId = new Map(round.pool.questions.map((question) => [question.id, question.statement]));
+    return round.ids.map((id) => byId.get(id));
+  }, [round]);
+  useSoloBackdrops(roundStatements, state.phase === 'revealed' || state.phase === 'explaining');
+  // The pattern layer's module is the first question's biggest fetch and parse. It loads while the topic list is read,
+  // once the page is idle, so the first question never waits on it (motion pass, 2026-11-12). It draws nothing by itself.
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    const warm = () => { void warmPatternLayer(); };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(warm, { timeout: 3000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(warm, 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  if (!round) return <><AudioPlayer solo idle /><SoloTopics topics={PICKER_TOPICS} loadingId={loadingId} error={error} onOpen={open} onIntent={(topic) => { void prepare(topic).catch(() => undefined); }} /></>;
 
   const link: PhoneLink = {
     roomState: view.roomState,
@@ -152,24 +251,40 @@ export const SoloSuite: React.FC = () => {
     // 300ms guard the footer's one button uses covers this too: PhoneVote's own choice buttons carry no
     // debounce of their own, so a genuine double tap (or a test's dblclick) would otherwise record a vote,
     // reveal it, and immediately ADVANCE a second time, skipping straight past the reason.
+    // The pick lights up for a beat (SOLO_PICK_HOLD_MS) before the reveal, so the player sees their own choice land
+    // (2026-11-12). Nothing in the game moves during that beat, so no room state can show, and the debounce is taken
+    // at the tap itself so a second tap inside the beat is still the same gesture. Reduced motion reveals at once.
     sendVote: (choice, conviction) => {
       const now = performance.now();
       if (now - lastTap.current < 300) return;
-      const recorded = recordSoloVote(view, choice, conviction);
-      setError(recorded ? null : "That answer didn't save. Try it again.");
-      if (recorded) {
-        lastTap.current = now;
-        revealSoloAnswer();
-      }
+      lastTap.current = now;
+      const token = roundToken.current;
+      const questionId = view.roomState.questionData?.questionInstanceId;
+      const picked = pickedRef.current;
+      picked?.setAttribute('data-solo-picked', 'true');
+      const commit = () => {
+        picked?.removeAttribute('data-solo-picked');
+        const current = projectSolo(useGameStore.getState());
+        if (token !== roundToken.current || current.roomState.questionData?.questionInstanceId !== questionId) return;
+        const recorded = recordSoloVote(current, choice, conviction);
+        setError(recorded ? null : "That answer didn't save. Try it again.");
+        if (recorded) withViewTransition(revealSoloAnswer);
+        else lastTap.current = 0;
+      };
+      const reduced = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+      if (reduced) commit();
+      else window.setTimeout(commit, SOLO_PICK_HOLD_MS);
     },
     sendReaction: () => {},
     sendPrediction: () => {},
     retry: () => setError(null),
   };
-  const leave = () => {
+  const leave = () => withViewTransition(() => {
+    // Nothing from the round plays on under the topics: its sting stops here, and AudioPlayer's idle fades the bed.
+    useAudioStore.getState().stopSfx({ keep: ['ui-tap'] });
     setRound(null);
     setError(null);
-  };
+  }, 'back');
 
   // The bar holds only the next step, or the two ways on at the close. The way back to the topics lives in the header,
   // so no screen shows a lone button in the bar.
@@ -178,30 +293,19 @@ export const SoloSuite: React.FC = () => {
   if (state.phase === 'closing') {
     // Another round deals the whole topic again (VOF-68): the second-play rule swaps twins in and opens fresh.
     controls = <>
-      <button type="button" className="solo-controls__primary" data-action="solo-play-again" onClick={tap(() => deal(round.topic, round.pool), 'primary')}>
+      <button type="button" className="solo-controls__primary" data-action="solo-play-again" onClick={tap(() => dealInView(round.topic, round.pool), 'primary')}>
         Play again
       </button>
       <button type="button" className="solo-controls__secondary" data-action="solo-topics" onClick={tap(backToTopics)}>More topics</button>
     </>;
   } else {
     const step = soloStep(state, view);
-    if (step) controls = <button type="button" className="solo-controls__primary" data-action="solo-next" data-step={step} onClick={tap(() => takeSoloStep(step), 'primary')}>{STEP_LABELS[step]}</button>;
+    if (step) controls = <button type="button" className="solo-controls__primary" data-action="solo-next" data-step={step} onClick={tap(() => withViewTransition(() => takeSoloStep(step)), 'primary')}>{STEP_LABELS[step]}</button>;
   }
-  // Solo has no stage to count the round, so its header does (2026-09-15, a solo-only exception to VOF-05). Under
-  // 390px it shows 2/8 instead of 2 of 8, so the topic keeps its room (2026-09-15).
+  // The sound switch rides in the header, so it is on every solo screen, question and transition included (2026-11-13).
+  // Solo has no stage to count the round, so its header does (Kevin, 2026-09-15, a solo-only exception to VOF-05). Under
+  // 390px it shows 2/8 instead of 2 of 8, so the count keeps its room (Kevin, 2026-09-15).
   const position = state.phase !== 'closing' ? view.roomState.questionData : null;
-  const header = <div className="solo-header" data-role="solo-header">
-    <span className="solo-header__topic">{round.topic.label}</span>
-    {position ? <span className="solo-header__progress" data-role="solo-progress">
-      <span className="sr-only">{`Question ${position.number} of ${position.total}`}</span>
-      <span className="solo-header__count" data-form="full" aria-hidden="true">{position.number} of {position.total}</span>
-      <span className="solo-header__count" data-form="short" aria-hidden="true">{position.number}/{position.total}</span>
-    </span> : null}
-    <button type="button" className="solo-header__leave" data-action="solo-leave" aria-label="Back to topics" title="Back to topics" onClick={tap(backToTopics)}>
-      <X size={20} aria-hidden="true" />
-    </button>
-  </div>;
-
   // Run's screen rises with the streak, and the shell carries the tier so solo.css can brighten it (never
   // touching the shared PhoneVote/PhoneReveal chrome those styles live in). Climb's checkpoint and climax are
   // 1-based positions in this round, from its own kind-escalating order.
@@ -209,18 +313,37 @@ export const SoloSuite: React.FC = () => {
   const shellClassName = pace === 'run' ? `solo-streak-tier-${streakTier(streak)}` : undefined;
   const checkpointAt = pace === 'climb' ? checkpointIndex(round.ids.length) + 1 : null;
   const climaxAt = pace === 'climb' ? climaxIndex(round.ids.length) + 1 : null;
-  const headerContent = pace === 'today' ? undefined : <SoloPaceHUD pace={pace} streak={streak} position={position} checkpointAt={checkpointAt} climaxAt={climaxAt} target={bestTarget} />;
+  const paceReadout = pace === 'today' ? null : <SoloPaceHUD pace={pace} streak={streak} position={position} checkpointAt={checkpointAt} climaxAt={climaxAt} target={bestTarget} />;
+  // The pace readout (Run's streak, Climb's flags, Best's target) rides inside the header beside the count, and the topic
+  // takes a row of its own, so a long topic name never has to share its line with the readout.
+  const header = <div className={paceReadout ? 'solo-header' : 'solo-header solo-header--bare'} data-role="solo-header">
+    {paceReadout ? <span className="solo-header__pace">{paceReadout}</span> : null}
+    <span className="solo-header__topic">{round.topic.label}</span>
+    {position ? <span className="solo-header__progress" data-role="solo-progress">
+      <span className="sr-only">{`Question ${position.number} of ${position.total}`}</span>
+      <span className="solo-header__count" data-form="full" aria-hidden="true">{position.number} of {position.total}</span>
+      <span className="solo-header__count" data-form="short" aria-hidden="true">{position.number}/{position.total}</span>
+    </span> : null}
+    {position ? <span className="solo-progress-bar" data-role="solo-progress-bar" aria-hidden="true"
+      style={{ '--solo-progress': String(Math.min(1, position.number / Math.max(1, position.total))) } as React.CSSProperties} /> : null}
+    <SoloSoundToggle className="solo-header__sound" />
+    <button type="button" className="solo-header__leave" data-action="solo-leave" aria-label="Topics" title="Topics" onClick={tap(backToTopics)}>
+      <X size={20} aria-hidden="true" />
+    </button>
+  </div>;
+
   const closingPayoffReady = pace !== 'today' && state.phase === 'closing' && payoff !== null;
   // A perfect round earns the reward on every pace, today's plain close and the pace recaps alike, judged on the
   // very outcomes that close's own strip draws: the pace payoff's on Run, Climb and Best, the store's on today's.
-  const closingOutcomes = state.phase === 'closing' ? soloOutcomes(state) : undefined;
+  const roundOutcomes = soloOutcomes(state);
+  const closingOutcomes = state.phase === 'closing' ? roundOutcomes : undefined;
   const stripOutcomes = closingPayoffReady ? payoff!.outcomes : closingOutcomes;
   const perfectTotal = stripOutcomes ? perfectRoundTotal(stripOutcomes) : null;
   const reward = perfectTotal === null ? undefined : <PerfectRoundReward total={perfectTotal} />;
 
-  return <><AudioPlayer solo /><PhoneScreens link={link} roomId={SOLO_ROOM_ID} deviceId={SOLO_DEVICE_ID} solo headerActions={header} headerContent={headerContent}
+  return <><AudioPlayer solo /><PhoneScreens link={link} roomId={SOLO_ROOM_ID} deviceId={SOLO_DEVICE_ID} solo headerActions={header}
     shellClassName={shellClassName}
-    soloOutcomes={closingOutcomes}
+    soloOutcomes={roundOutcomes}
     soloReward={reward}
     soloClosingContent={closingPayoffReady ? <SoloPaceRecap pace={pace} outcomes={payoff!.outcomes} recap={payoff!.recap} best={best} nextTopic={nextTopic} reward={reward}
       // Play <topic> is a control like any other footer button: it shares the same 300ms debounce.

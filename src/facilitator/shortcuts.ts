@@ -33,7 +33,7 @@ export const PRIMARY_SHORTCUTS: ShortcutItem[] = [
 
 export const MORE_SHORTCUTS: ShortcutItem[] = [
   { keys: ["Enter"], label: "Reveal now", description: "Skip the lock beat and show the answer." },
-  { keys: ["R"], label: "Restart timer", description: "Back to full time and counting." },
+  { keys: ["R"], label: "Restart timer", description: "Resets the countdown to full time." },
   { keys: ["P"], label: "Pause / resume", description: "Hold the countdown." },
   { keys: ["+"], label: "Add time", description: "Fifteen more seconds." },
   { keys: ["D"], label: "Discussion timer", description: "Holds the parked talk-timer switch. The timer is not on stage yet." },

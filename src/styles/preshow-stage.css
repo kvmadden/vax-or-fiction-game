@@ -39,9 +39,13 @@
 .entry-hero-art,
 .phone-hero-mark {
   --wordmark-rule: max(14px, calc(var(--wordmark-size) * 0.12));
-  --wordmark-syringe-w: calc(var(--wordmark-size) * 0.18);
-  --wordmark-syringe-h: calc(var(--wordmark-size) * 0.56);
-  --wordmark-tilt: -17deg;
+  /* 11/12 Kevin: the syringe read small, high and far from VAX. It now matches the cap height,
+     centers on the letters and sits one tight gap after the X. */
+  --wordmark-syringe-w: calc(var(--wordmark-size) * 0.25);
+  --wordmark-syringe-h: calc(var(--wordmark-size) * 0.74);
+  --wordmark-syringe-gap: calc(var(--wordmark-size) * 0.09);
+  --wordmark-syringe-drop: calc(var(--wordmark-size) * 0.04);
+  --wordmark-tilt: -14deg;
   line-height: 1;
   overflow: visible;
 }
@@ -59,6 +63,16 @@
      230px still caps it at the same size the mark has always drawn on desktop. */
   --wordmark-size: clamp(90px, 30vw, 230px);
   font-size: var(--wordmark-size);
+}
+
+/* 11/12 Kevin, phone Chrome: on a phone the mark also follows the height the browser actually
+   leaves (svh, with the toolbars showing). 18svh is at or above 30vw on every phone 664px tall or
+   more, so the mark is unchanged there and only shrinks on short screens like an iPhone SE in
+   Chrome (375x548). Phone widths only, so tablets and desktop keep their size. */
+@media (max-width: 600px) {
+  .entry-hero-art {
+    --wordmark-size: clamp(80px, min(30vw, 18svh), 230px);
+  }
 }
 
 .phone-hero-mark {
@@ -91,7 +105,7 @@
 .phone-hero-mark .show-wordmark__vax {
   position: relative;
   overflow: visible;
-  padding-inline-end: calc(var(--wordmark-syringe-w) + var(--kit-space-8));
+  padding-inline-end: calc(var(--wordmark-syringe-w) + var(--wordmark-syringe-gap));
 }
 
 .title-source-mark .show-wordmark__syringe,
@@ -100,12 +114,12 @@
 .phone-hero-mark .show-wordmark--stacked .show-wordmark__syringe {
   position: absolute;
   top: 50%;
-  left: calc(100% + var(--kit-space-4));
+  left: calc(100% - var(--wordmark-syringe-w));
   right: auto;
   width: var(--wordmark-syringe-w);
   height: var(--wordmark-syringe-h);
-  transform: translateY(-50%) rotate(var(--wordmark-tilt));
-  transform-origin: 0% 42%;
+  transform: translateY(-50%) translateY(var(--wordmark-syringe-drop, 0px)) rotate(var(--wordmark-tilt));
+  transform-origin: 50% 50%;
   color: var(--color-vax);
   /* Its own glow plus the one VAX used to lend it, now that the letters glow on their own span. */
   filter:
@@ -415,8 +429,8 @@
 }
 
 @keyframes syringe-jab {
-  0%, 100% { transform: translateY(-50%) rotate(calc(var(--wordmark-tilt) - 2deg)); }
-  50% { transform: translateY(-53%) rotate(calc(var(--wordmark-tilt) + 3deg)); }
+  0%, 100% { transform: translateY(-50%) translateY(var(--wordmark-syringe-drop, 0px)) rotate(calc(var(--wordmark-tilt) - 2deg)); }
+  50% { transform: translateY(-53%) translateY(var(--wordmark-syringe-drop, 0px)) rotate(calc(var(--wordmark-tilt) + 3deg)); }
 }
 
 @keyframes walkin-marquee {

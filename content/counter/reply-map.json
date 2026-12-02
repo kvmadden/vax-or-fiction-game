@@ -1,0 +1,7 @@
+{
+  "_about": "Which approved Counter intelligence staff line a facilitator debrief offers as the practice reply for a room question. Keys are <deckId>:<questionId> for the two hosted decks. Values are <patientId>:<choiceId> in counter-intelligence-sim src/counter/trees. A question is mapped only when the line cites a Counter claim from the same source page as the question, so the line practices the same fact. The debrief enforces that again at runtime and tests/unit/facilitator-debrief.test.ts fails on any pairing that breaks it. A question with no such line shows no practice reply. Run scripts/sync-counter-replies.mjs after editing this file.",
+  "replies": {
+    "vax-or-fiction:q15": "jordan:permission.offer-recommend",
+    "vax-or-fiction:q25": "jordan:concern.offer-facts"
+  }
+}

@@ -19,6 +19,13 @@ export const KIND_BASE_POINTS: Record<QuestionKind, number> = {
   estimate: 150,
   "myth-among-three": 150,
   "which-patient": 200,
+  // Solo-only kinds: a full sort or a full set of pairs is a several-part answer, scored like which-patient.
+  sort: 200,
+  match: 200,
+  // Spot the mistake and Who's due ask for a judgment across several lines or cards. Build the answer picks one of three.
+  spot: 200,
+  due: 200,
+  craft: 150,
   order: 250,
 };
 

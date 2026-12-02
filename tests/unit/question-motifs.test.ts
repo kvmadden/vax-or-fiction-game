@@ -116,7 +116,7 @@ test("the old question marks stay deleted, and the topic pattern is the one new 
   const patterns = resolve(srcRoot, "looks/patterns");
   const text = sourceFiles(patterns).map((file) => readFileSync(file, "utf8")).join("\n");
   assert.doesNotMatch(text, /<img|<picture|look-art\/|\.(?:png|jpe?g|gif|avif)\b/, "no picture element and no other art");
-  assert.match(text, /pattern-art\/\$\{family\}\.webp/, "the one tile path");
+  assert.match(text, /pattern-art\/\$\{[^}]+\}\.webp/, "the one tile path");
   const css = readFileSync(resolve(patterns, "patterns.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.doesNotMatch(css, /background(?:-image)?:[^;]*url\(/, "a tile is a mask, never a background picture");
   assert.match(css, /mask-image:\s*var\(--pattern-tile\)/, "the engraved tile is the mask");

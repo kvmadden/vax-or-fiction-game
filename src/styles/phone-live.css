@@ -291,7 +291,7 @@ body:has(.phone-live-shell) {
   backdrop-filter: blur(var(--kit-space-16));
 }
 
-.phone-name-card h1 {
+.phone-name-card h2 {
   margin: 0;
   color: var(--color-ink);
   /* F-19: matches .phone-code-card label so both join steps share one heading size. */
@@ -510,6 +510,15 @@ body:has(.phone-live-shell) {
   width: 100%;
   padding: var(--kit-space-8) var(--kit-space-16) 0;
   filter: drop-shadow(0 var(--kit-space-8) var(--kit-space-16) var(--color-shadow-deep));
+}
+
+/* A linked /join page announces its existing wordmark as the page heading.
+   Neutralize browser h1 defaults so the design is identical to its former div. */
+h1.phone-hero-mark {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
 }
 
 .phone-hero-mark .show-wordmark__or {
@@ -1046,8 +1055,9 @@ body:has(.phone-live-shell) {
   align-items: center;
   gap: var(--kit-space-8);
   min-height: 64px !important;
-  border-color: var(--color-film-border) !important;
-  background-color: var(--color-film) !important;
+  border: 1px solid var(--ctl-row-line) !important;
+  background-color: var(--ctl-row-fill) !important;
+  color: var(--ctl-ink);
   font-size: 18px;
   line-height: 1.3;
 }
@@ -1056,7 +1066,7 @@ body:has(.phone-live-shell) {
   font-family: var(--kit-font-mono);
   font-size: 16px;
   font-weight: 600;
-  color: var(--color-ink-muted);
+  color: var(--ctl-rank-ink);
 }
 
 .phone-order-step__label {
@@ -1069,9 +1079,15 @@ body:has(.phone-live-shell) {
 }
 
 .phone-order-step button {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--kit-touch);
+  min-height: var(--kit-touch);
+  padding-inline: var(--kit-space-8);
+  border: 1px solid var(--ctl-line);
+  border-radius: var(--kit-space-8);
+  background-color: transparent;
+  color: var(--ctl-ink);
   font-size: 20px;
+  touch-action: manipulation;
 }
 
 /* F-12: the first row's up arrow and the last row's down arrow are already disabled in markup

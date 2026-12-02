@@ -1,0 +1,117 @@
+/* The pages that are not a game screen, in each look (2026-11-13): About, Disclaimer, Privacy, Terms and Credits, the
+   404, and the invalid room link. Before this they wore only the set behind them (a few bulbs, a stripe, a navy wash)
+   and their words sat on plain navy in every look. Each look now sets the page's reading sheet from one token set, the
+   way solo-looks.css sets the controls, and one rule group draws the sheet. A new page of this kind only needs its
+   sheet's class added to that group.
+   - Case file: the page is a cream case sheet in navy ink, with its eyebrow stamped.
+   - Studio set: a lit plate with a dotted gold rim.
+   - 70s game show: a gold-rimmed panel with a hard drop.
+   Today carries none of this, so it is untouched. Every colour is a token or mixed from one. */
+:root[data-look="casefile"] {
+  --sheet-bg: linear-gradient(180deg, var(--case-paper-hi), var(--case-paper) 60%, var(--case-paper-shade));
+  --sheet-border: 0;
+  --sheet-radius: var(--kit-radius-4);
+  --sheet-shadow: 0 2px 0 var(--case-paper-shade), 0 16px 28px -14px color-mix(in srgb, var(--color-void) 85%, transparent);
+  --sheet-ink: var(--case-ink);
+  --sheet-ink-soft: var(--case-ink-soft);
+  --sheet-accent: color-mix(in srgb, var(--case-stamp) 65%, var(--case-ink));
+  --sheet-link: color-mix(in srgb, var(--color-accent-cobalt) 45%, var(--case-ink));
+  --sheet-vax: color-mix(in srgb, var(--color-answer-true) 75%, var(--case-ink));
+  --sheet-fiction: color-mix(in srgb, var(--color-answer-false) 65%, var(--case-ink));
+  --sheet-chip: var(--case-paper-shade);
+}
+
+:root[data-look="studio"] {
+  --sheet-bg: linear-gradient(180deg, var(--studio-face-top), var(--studio-face) 55%, var(--studio-face-low));
+  --sheet-border: var(--studio-card-border) dotted var(--studio-gold-hot);
+  --sheet-radius: var(--kit-radius-16);
+  --sheet-shadow: 0 0 var(--kit-space-24) -6px color-mix(in srgb, var(--color-gold) 55%, transparent);
+  --sheet-ink: var(--color-ink);
+  --sheet-ink-soft: var(--color-ink-muted);
+  --sheet-accent: var(--color-gold);
+  --sheet-link: var(--color-gold);
+  --sheet-vax: var(--color-vax);
+  --sheet-fiction: var(--color-fiction);
+  --sheet-chip: var(--studio-console);
+}
+
+:root[data-look="seventies"] {
+  --sheet-bg: var(--s70-fill);
+  --sheet-border: var(--kit-space-4) solid var(--s70-gold);
+  --sheet-radius: var(--kit-radius-24);
+  --sheet-shadow: 0 6px 0 var(--s70-drop);
+  --sheet-ink: var(--color-ink);
+  --sheet-ink-soft: var(--color-ink-muted);
+  --sheet-accent: var(--s70-gold);
+  --sheet-link: var(--s70-gold);
+  --sheet-vax: var(--color-vax);
+  --sheet-fiction: var(--color-fiction);
+  --sheet-chip: var(--color-stage-deep);
+}
+
+/* One rule group draws the sheet. */
+:root[data-look]:not([data-look="today"]) :is(.site-page-main, .site-404-card, .route-error) {
+  border: var(--sheet-border);
+  border-radius: var(--sheet-radius);
+  background: var(--sheet-bg);
+  box-shadow: var(--sheet-shadow);
+  color: var(--sheet-ink);
+}
+
+:root[data-look]:not([data-look="today"]) .site-page-main {
+  width: min(calc(100% - var(--kit-space-32)), 760px);
+  margin: var(--kit-space-16) auto;
+  padding-inline: var(--kit-space-24);
+}
+
+:root[data-look]:not([data-look="today"]) .route-error {
+  width: min(calc(100% - var(--kit-space-32)), 560px);
+  max-width: none;
+  margin: var(--kit-space-48) auto;
+  padding: var(--kit-space-32) var(--kit-space-24);
+  box-sizing: border-box;
+}
+
+/* The words on the sheet. */
+:root[data-look]:not([data-look="today"]) :is(.site-page-main, .site-404-card, .route-error) :is(h1, h2, p, li, summary, .site-page-title, .site-404-title, .site-page-gold) {
+  color: var(--sheet-ink);
+}
+
+:root[data-look]:not([data-look="today"]) :is(.site-page-main, .site-404-card, .route-error) :is(.site-page-lede, .site-page-body p, .site-page-body li, .site-404-sub, .site-page-updated, .site-page-citation-date) {
+  color: var(--sheet-ink-soft);
+}
+
+:root[data-look]:not([data-look="today"]) :is(.site-page-main, .site-404-card) :is(.site-page-eyebrow, .site-404-eyebrow) {
+  color: var(--sheet-accent);
+}
+
+:root[data-look]:not([data-look="today"]) .site-page-main a:not(.site-page-cta) {
+  color: var(--sheet-link);
+  text-underline-offset: var(--kit-space-4);
+}
+
+:root[data-look]:not([data-look="today"]) .site-page-body code,
+:root[data-look]:not([data-look="today"]) .site-page-citations-summary {
+  border-color: var(--sheet-ink-soft);
+  background-color: var(--sheet-chip);
+  color: var(--sheet-ink);
+}
+
+:root[data-look]:not([data-look="today"]) .site-404-card :is(.site-brand-vax) { color: var(--sheet-vax); }
+:root[data-look]:not([data-look="today"]) .site-404-card :is(.site-brand-fiction) { color: var(--sheet-fiction); }
+:root[data-look]:not([data-look="today"]) .site-404-card .site-brand-or { color: var(--sheet-ink-soft); }
+
+:root[data-look]:not([data-look="today"]) .site-404-secondary {
+  border-color: var(--sheet-ink-soft);
+  background-color: var(--sheet-chip);
+  color: var(--sheet-ink);
+}
+
+:root[data-look]:not([data-look="today"]) .route-error a {
+  color: var(--color-on-gold);
+}
+
+/* The static 404 has no look layer of its own, so its page sits on the look's wall colour. */
+:root[data-look="casefile"] .site-404 { background-color: var(--case-desk); background-image: none; }
+:root[data-look="studio"] .site-404 { background: linear-gradient(180deg, var(--studio-wall), var(--color-stage-deep) 86%); }
+:root[data-look="seventies"] .site-404 { background-color: var(--s70-ray-b); background-image: repeating-conic-gradient(from 0deg at 50% 100%, var(--s70-ray-a) 0 7.5deg, var(--s70-ray-b) 7.5deg 15deg); }

@@ -23,7 +23,7 @@ export const About: React.FC = React.memo(() => (
       to test their own instincts. The room's collective read is usually better than any one
       guess, which is most of the point.
     </p>
-    <p>Vax or Fiction was made by a pharmacist.</p>
+    <p>Vax or Fiction was made by Kevin Madden, a pharmacist (PharmD).</p>
   </SitePage>
 ));
 

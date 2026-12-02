@@ -80,11 +80,13 @@ test('AudioPlayer soundtrack covers lifecycle beds and skips closing-tag double-
 
 test('solo suite mounts AudioPlayer for /play, scoped solo (VOF-W7)', () => {
   const src = readFileSync(join(root, 'src/solo/SoloSuite.tsx'), 'utf8');
-  // The topic list plays no bed. The closing bed loops (VOF-86) and leaving a close keeps the store on closing, so the
-  // picker's player is idle, and idle means no lifecycle bed (the audio trace's solo run checks it in a browser).
+  // The topic list plays its own bed (Kevin, 2026-11-12: the music carries throughout). Leaving a close keeps the store
+  // on closing, so the picker's player is idle, and a solo idle player plays the topics bed rather than the closing
+  // one (tests/integration/solo-audio.test.mjs checks it in a browser). A hosted idle player still plays nothing.
   assert.match(src, /if \(!round\) return <><AudioPlayer solo idle \/>/);
   const player = readFileSync(join(root, 'src/components/AudioPlayer.tsx'), 'utf8');
-  assert.match(player, /const decision = idle \? null : getAudioLifecycleDecision\(/);
+  assert.match(player, /const decision = idle \? \(solo \? SOLO_TOPICS_BED : null\) : getAudioLifecycleDecision\(/);
+  assert.match(player, /const SOLO_TOPICS_BED = \{ role: 'menu-soft', loop: true \}/);
   // `solo` scopes AudioPlayer's own direct-jump reveal sting to solo's combined reveal, and a bare
   // <AudioPlayer /> here would silently lose it.
   assert.match(src, /<AudioPlayer solo\s*\/>/);

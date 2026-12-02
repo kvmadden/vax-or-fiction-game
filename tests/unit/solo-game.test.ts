@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { SOLO_DECKS, SOLO_GROUPS, SOLO_TOPICS } from '../../src/data/decks/topics/index.ts';
 import { isHeldBundledQuestion } from '../../src/data/decks/index.ts';
 import { flagshipDeck } from '../../src/data/decks/flagship.ts';
-import { kindEyebrow } from '../../src/engine/kinds.ts';
+import { kindEyebrow, kindOptions, rightToken } from '../../src/engine/kinds.ts';
 import { score } from '../../src/engine/scoring.ts';
 import { useGameStore } from '../../src/store/game-store.ts';
 import {
@@ -17,7 +17,7 @@ import {
 import { shouldPlayRevealSfx } from '../../src/engine/audio-lifecycle.ts';
 import type { Deck, Question } from '../../src/data/types.ts';
 
-const KINDS = ['binary', 'estimate', 'myth-among-three', 'order', 'which-patient'];
+const KINDS = ['binary', 'craft', 'due', 'estimate', 'match', 'myth-among-three', 'order', 'sort', 'spot', 'which-patient'];
 const current = () => useGameStore.getState();
 const topicNamed = (id: string) => {
   const found = SOLO_TOPICS.find((entry) => entry.id === id);
@@ -27,6 +27,13 @@ const topicNamed = (id: string) => {
 const pool = (id: string) => loadSoloPool(topicNamed(id));
 const deck = (id: string): Promise<Deck> => SOLO_DECKS[id]!();
 const questionOf = (source: { questions: Question[] }, id: string) => source.questions.find((entry) => entry.id === id) as Question;
+/** The phone's token for a right, or a wrong, answer to any kind: the question's own key, encoded as a phone sends it. */
+const phoneChoice = (view: ReturnType<typeof projectSolo>, question: Question, right: boolean): string => {
+  const key = rightToken(question);
+  const token = right ? key : (kindOptions(question) ?? []).map((option) => option.token).find((candidate) => candidate !== key)
+    ?? key.split('-').reverse().join('-');
+  return view.questionProjection?.encodeChoice(token) ?? token;
+};
 const norm = (text: unknown) => String(text ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
 
 test('ten topics by subject, each with its own name (2026-09-15)', () => {
@@ -157,10 +164,11 @@ test('a solo round runs in the page: answer, straight through to the combined re
     assert.equal(view.roomState.questionData?.total, ids.length, 'out of the round just dealt');
     assert.equal(soloStep(current(), view), null, 'nothing to move on before a reveal');
     const question = questionOf(ready, id);
-    assert.equal(question.kind ?? 'binary', 'binary', `${id} is true or false`);
+    // Solo plays Hepatitis B in three formats since the 2026-11-12 conversions, so the answer comes from the
+    // question's own key, sent the way the phone sends it.
     const right = index % 4 !== 3;
     const conviction = convictions[index % 3];
-    assert.equal(recordSoloVote(view, String(right ? question.answer : !question.answer), conviction), true);
+    assert.equal(recordSoloVote(view, phoneChoice(view, question, right), conviction), true);
     // A tap reveals right away in solo (VOF-W7): SoloSuite pairs a successful vote with revealSoloAnswer,
     // which this test calls the same way, straight through to the combined verdict-and-reason screen.
     revealSoloAnswer();
@@ -198,7 +206,7 @@ test('the reveal sting fires exactly once a question through a real solo round (
   for (const id of ids) {
     const view = projectSolo(current());
     const question = questionOf(ready, id);
-    assert.equal(recordSoloVote(view, String(question.answer), 'certain'), true);
+    assert.equal(recordSoloVote(view, phoneChoice(view, question, true), 'certain'), true);
     const before = current().phase;
     revealSoloAnswer();
     const after = current().phase;

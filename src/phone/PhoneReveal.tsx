@@ -10,6 +10,10 @@ import { cuePhoneChrome } from './phone-vote-utils';
 import { REVEAL_MISSED, REVEAL_PENDING, REVEAL_RIGHT, REVEAL_WAITING } from './phone-live-copy';
 import { readPhoneReaction, writePhoneReaction } from './phone-memory';
 import { STAGE_REACTIONS } from '../engine/reactions';
+import { FormatReveal } from './formats/FormatReveal';
+import { hasFormatReveal } from './formats/format-logic';
+import { SoloMore } from '../solo/SoloMore';
+import { SoloRunDots } from '../solo/SoloRunDots';
 
 export interface PhoneRevealProps {
   reveal: PublicReveal | null;
@@ -24,6 +28,8 @@ export interface PhoneRevealProps {
   presentation: 'result' | 'explanation' | 'combined';
   /** Solo play (VOF-44): this answer's points show as a chip, a confident miss's minus one included. */
   solo?: boolean;
+  /** Actual settled outcomes for every question in a solo round, including those ahead. */
+  soloProgressOutcomes?: readonly (boolean | null)[];
   className?: string;
 }
 
@@ -40,10 +46,6 @@ const REACTIONS = STAGE_REACTIONS;
 
 /** How long "Sent to the room" stays under the reactions after a tap (critique item 7). */
 export const REACTION_ACK_MS = 1500;
-
-// On 664px phones the takeaway heading is visible, but its source is still below
-// the sticky Next control. Keep a direct keyboard-accessible jump through 699px.
-const SOLO_TAKEAWAY_JUMP_MAX_HEIGHT = 700;
 
 /**
  * One reaction per reveal: the tapped button fills gold, the others step back, and a reserved
@@ -77,24 +79,19 @@ export const PhoneReactions: React.FC<{ questionInstanceId?: string; onReaction:
   </>;
 };
 
-export const PhoneReveal: React.FC<PhoneRevealProps> = React.memo(({ reveal, question, attendee, onReaction, presentation, solo = false, className = '' }) => {
+export const PhoneReveal: React.FC<PhoneRevealProps> = React.memo(({ reveal, question, attendee, onReaction, presentation, solo = false, soloProgressOutcomes, className = '' }) => {
   // Read the height before the first paint, so a short phone never flashes the tall layout for a frame.
   const [compactViewport, setCompactViewport] = useState(() => typeof window !== 'undefined' && window.innerHeight < 700);
-  const [soloJumpViewport, setSoloJumpViewport] = useState(() => typeof window !== 'undefined' && window.innerHeight < SOLO_TAKEAWAY_JUMP_MAX_HEIGHT);
   const [compactPage, setCompactPage] = useState<'main' | 'reactions'>('main');
   const [orderResultPage, setOrderResultPage] = useState(0);
   const verdictHeadingRef = useRef<HTMLParagraphElement>(null);
-  const takeawayHeadingRef = useRef<HTMLHeadingElement>(null);
   const continuationHeadingRef = useRef<HTMLParagraphElement>(null);
   const openContinuationButtonRef = useRef<HTMLButtonElement>(null);
   const continuationBackButtonRef = useRef<HTMLButtonElement>(null);
   const previousCompactPageRef = useRef<'main' | 'reactions'>('main');
   const focusedVerdictRef = useRef<string | null>(null);
   useEffect(() => {
-    const syncViewport = () => {
-      setCompactViewport(window.innerHeight < 700);
-      setSoloJumpViewport(window.innerHeight < SOLO_TAKEAWAY_JUMP_MAX_HEIGHT);
-    };
+    const syncViewport = () => setCompactViewport(window.innerHeight < 700);
     syncViewport();
     window.addEventListener('resize', syncViewport);
     return () => window.removeEventListener('resize', syncViewport);
@@ -137,7 +134,9 @@ export const PhoneReveal: React.FC<PhoneRevealProps> = React.memo(({ reveal, que
   // Combined is solo only (VOF-W7): the verdict and the reason share one screen, so both sections show.
   const showsVerdict = presentation === 'result' || presentation === 'combined';
   const showsTakeaway = presentation === 'explanation' || presentation === 'combined';
-  const compactOrderResult = compactViewport && showsVerdict && teaching.steps.length > 0;
+  // Solo shows every step of the right order at once (2026-11-13). Paging them two at a time read a three-step answer as
+  // two steps behind a small button, and the whole reveal fits one screen through SoloFit instead.
+  const compactOrderResult = !solo && compactViewport && showsVerdict && teaching.steps.length > 0;
   // Without reactions (solo play) the continuation page only exists to hold the explanation's sources.
   const hasReactions = Boolean(onReaction);
   // Solo keeps the authored source links alongside the takeaway, even on short phones.
@@ -150,7 +149,8 @@ export const PhoneReveal: React.FC<PhoneRevealProps> = React.memo(({ reveal, que
   const shownResultSteps = compactOrderResult ? teaching.steps.slice(orderResultPage * 2, (orderResultPage + 1) * 2) : teaching.steps;
   const showReactionContinuation = !compactOrderResult || orderResultPage === resultStepCount - 1;
   // Once revealed, an estimate's kicker drops "your", since the value under it is the answer, not the player's pick.
-  const revealKicker = question?.kind === 'estimate' ? 'ESTIMATE' : kindEyebrow({ kind: question?.kind, statement: question?.statement, reply: question?.reply });
+  const formatReveal = solo && hasFormatReveal(question);
+  const revealKicker = question?.kind === 'estimate' && !formatReveal ? 'ESTIMATE' : kindEyebrow({ kind: question?.kind, statement: question?.statement, reply: question?.reply, format: question?.format });
   // projectPublicQuestion (src/network/projection.ts) merges statement and scenario into one string,
   // joined by "\n\n", because PublicQuestion carries no separate scenario field over the wire. Split it
   // the same way PhoneVote.tsx's question screen does (review finding, 2026-09-28), so a which-patient
@@ -172,8 +172,21 @@ export const PhoneReveal: React.FC<PhoneRevealProps> = React.memo(({ reveal, que
   // Combined carries both the result and the explanation classes, so every rule already written for those two
   // screens (the scroll floor, the wide-screen two-column grid, the top-aligned solo result) still applies to
   // solo's one merged screen, with no separate stylesheet to keep in step with them.
+  // The explanation under the takeaway, and the sources. Solo's compact reveal (SoloFit) can fold both behind More.
+  const detailText = reveal.takeaway && teaching.explanation && teaching.explanation !== reveal.takeaway ? teaching.explanation : '';
+  const detail = detailText ? <EmphasizedText text={detailText} phrases={reveal.explanationEmphasis} renderText={keepCompounds} /> : null;
+  const citations = reveal.citations.length > 0 ? <section data-role="reveal-citations" >{reveal.citations.map((citation) => citation.url ? <a key={`${citation.label}:${citation.url}`} href={citation.url} target="_blank" rel="noreferrer" style={{ color: "var(--color-gold)", minHeight: "var(--kit-touch)", display: 'inline-flex', alignItems: 'center' }}>{citation.label}</a> : <span key={citation.label} style={{ color: "var(--color-ink-dim)" }}>{citation.label}</span>)}</section> : null;
+  // The first citable source stays directly reachable when SoloFit folds longer detail on short screens.
+  // Keep the full source list in the existing More sheet, with no change to hosted reveals.
+  // Who's due and Build the answer give each row a one-line reason. The shortest phones fold those lines out of the rows
+  // (solo.css), so the More sheet carries them, the same words in the same order.
+  const reasonNames = question?.kind === 'due' ? (question.due?.patients.map((patient) => patient.name) ?? []) : question?.kind === 'craft' ? question.options.map((option) => option.label) : [];
+  const reasonNotes = reveal.formatNotes?.notes ?? [];
+  const formatReasons = formatReveal ? reasonNames.flatMap((name, index) => (reasonNotes[index] ? [{ name, reason: reasonNotes[index]! }] : [])) : [];
+  const primarySource = reveal.citations.find((citation) => citation.url) ?? reveal.citations[0];
   const screenClasses = presentation === 'combined' ? 'phone-result-screen phone-explanation-screen phone-combined-screen' : `phone-${presentation}-screen`;
   return <div data-role="phone-reveal" data-screen={presentation} data-compact-page={compactContinuation ? compactPage : 'combined'} data-outcome={result?.isCorrect ? 'right' : result ? 'missed' : awaitingResult ? 'pending' : 'none'} className={`phone-reveal-surface ${screenClasses} ${className}`} style={{ minHeight: 0, color: "var(--color-ink)", fontFamily: "var(--kit-font-sans)" }}>
+    {solo && presentation === 'combined' && mainVisible && soloProgressOutcomes?.length ? <SoloRunDots outcomes={soloProgressOutcomes} /> : null}
     {/* F-07: one kicker row, not two stacked labels for the same screen. The question type and
         the phase now share one line, separated by a dot, with the phase word muted. */}
     {presentation === 'explanation' ? <div data-role="phone-explanation-header" className="phone-explanation-header">
@@ -202,12 +215,15 @@ export const PhoneReveal: React.FC<PhoneRevealProps> = React.memo(({ reveal, que
     ) : null}
     {mainVisible && showsVerdict ? <section data-role="outcome-banner" data-kind={answer.kind} data-tone={answer.tone} className="phone-verdict-card">
       {answer.eyebrow && <p className="phone-verdict-eyebrow">{answer.eyebrow}</p>}
-      <div className="phone-verdict-answer" data-role="phone-verdict-pill" data-shape={answer.letter ? 'lettered' : 'pill'}>
+      {formatReveal && question ? <>
+        <FormatReveal question={question} reveal={reveal} choice={result?.choice ?? null} />
+        <p ref={verdictHeadingRef} tabIndex={-1} aria-live="polite" role="heading" aria-level={2} data-role="canonical-verdict" className="sr-only">{answer.text}</p>
+      </> : <div className="phone-verdict-answer" data-role="phone-verdict-pill" data-shape={answer.letter ? 'lettered' : 'pill'}>
         {answer.letter && <span className="phone-verdict-letter" aria-hidden="true">{answer.letter}</span>}
         <p ref={verdictHeadingRef} tabIndex={presentation === 'combined' ? -1 : undefined} aria-live={presentation === 'combined' ? 'polite' : undefined} role={presentation === 'combined' ? 'heading' : undefined} aria-level={presentation === 'combined' ? 2 : undefined} data-role="canonical-verdict" className="phone-canonical-verdict">{answer.letter ? <span className="sr-only">{answer.letter} · </span> : null}{teaching.steps.length ? 'Correct order' : answer.text}</p>
-      </div>
-      {answer.detail ? <p className="phone-verdict-detail" data-role="phone-verdict-detail">{answer.detail}</p> : null}
-      {teaching.steps.length > 0 && <><ol data-role="correct-order" className="phone-reveal-order" start={compactOrderResult ? orderResultPage * 2 + 1 : undefined}>{shownResultSteps.map((step, index) => <li key={index}>{step}</li>)}</ol>{compactOrderResult && resultStepCount > 1 && <div className="phone-order-page-nav">{orderResultPage > 0 && <button type="button" data-action="previous-correct-order-page" onClick={() => { cuePhoneChrome(); setOrderResultPage((page) => page - 1); }} className="phone-reveal-return" style={{ minHeight: "var(--kit-touch)", paddingInline: "var(--kit-space-12)", borderRadius: "var(--kit-space-8)", border: "1px solid var(--color-hairline)", backgroundColor: 'transparent', color: "var(--color-ink)" }}>Previous steps</button>}{orderResultPage < resultStepCount - 1 ? <button type="button" data-action="next-correct-order-page" onClick={() => { cuePhoneChrome(); setOrderResultPage((page) => page + 1); }} className="phone-reveal-continue" style={{ minHeight: "var(--kit-touch)", paddingInline: "var(--kit-space-12)", borderRadius: "var(--kit-space-8)", border: "1px solid var(--color-hairline)", backgroundColor: "var(--color-panel-navy)", color: "var(--color-ink)" }}>Next steps</button> : compactContinuation ? <button type="button" ref={openContinuationButtonRef} data-action="show-reveal-reactions" onClick={() => { cuePhoneChrome(); setCompactPage('reactions'); }} className="phone-reveal-continue" style={{ minHeight: "var(--kit-touch)", paddingInline: "var(--kit-space-12)", borderRadius: "var(--kit-space-8)", border: "1px solid var(--color-hairline)", backgroundColor: "var(--color-panel-navy)", color: "var(--color-ink)" }}>{continuationLabel}</button> : null}</div>}</>}
+      </div>}
+      {answer.detail && !formatReveal ? <p className="phone-verdict-detail" data-role="phone-verdict-detail">{answer.detail}</p> : null}
+      {teaching.steps.length > 0 && <><ol data-role="correct-order" className="phone-reveal-order" start={compactOrderResult ? orderResultPage * 2 + 1 : undefined}>{shownResultSteps.map((step, index) => <li key={index}>{step}</li>)}</ol>{compactOrderResult && resultStepCount > 1 && <div className="phone-order-page-nav">{orderResultPage > 0 && <button type="button" data-action="previous-correct-order-page" onClick={() => { cuePhoneChrome(); setOrderResultPage((page) => page - 1); }} className="phone-reveal-return">Previous steps</button>}{orderResultPage < resultStepCount - 1 ? <button type="button" data-action="next-correct-order-page" onClick={() => { cuePhoneChrome(); setOrderResultPage((page) => page + 1); }} className="phone-reveal-continue">Next steps</button> : compactContinuation ? <button type="button" ref={openContinuationButtonRef} data-action="show-reveal-reactions" onClick={() => { cuePhoneChrome(); setCompactPage('reactions'); }} className="phone-reveal-continue">{continuationLabel}</button> : null}</div>}</>}
       {(!compactOrderResult || orderResultPage === 0) && <>
         {result && !awaitingResult ? <p className="phone-reveal-outcome" data-role="phone-reveal-outcome" data-outcome={result.isCorrect ? 'right' : 'missed'}>{result.isCorrect ? REVEAL_RIGHT : REVEAL_MISSED}</p> : null}
         <p className="phone-reveal-said" data-role="phone-reveal-said" data-outcome={result?.isCorrect ? 'right' : result ? 'missed' : awaitingResult ? 'pending' : 'none'}>
@@ -233,37 +249,40 @@ export const PhoneReveal: React.FC<PhoneRevealProps> = React.memo(({ reveal, que
         </p>
       </>}
     </section> : null}
-    {/* Only the short-phone solo reveal needs a jump to the lesson below its scroll fold.
-        On taller screens the takeaway is already in view, so avoid a redundant button.
-        Keep the keyboard-operable route and ordered-answer pagination on short phones. */}
-    {solo && soloJumpViewport && mainVisible && showsVerdict && showsTakeaway && (!compactOrderResult || orderResultPage === resultStepCount - 1) ? (
-      <button
-        type="button"
-        data-action="jump-to-takeaway"
-        className="phone-reveal-continue"
-        onClick={() => {
-          cuePhoneChrome();
-          takeawayHeadingRef.current?.scrollIntoView({ block: 'start', behavior: 'auto' });
-          takeawayHeadingRef.current?.focus({ preventScroll: true });
-        }}
-        style={{ alignSelf: 'flex-start', width: 'auto', minHeight: 'var(--kit-touch)', padding: '0 var(--kit-space-12)', border: '1px solid var(--color-film-border)', borderRadius: 'var(--kit-space-8)', background: 'transparent', color: 'var(--color-gold)', font: '600 16px var(--kit-font-sans)', cursor: 'pointer' }}
-      >
-        Read takeaway <span aria-hidden="true">↓</span>
-      </button>
-    ) : null}
     {mainVisible && showsTakeaway ? <>
       <section data-role="takeaway-card" className="phone-takeaway-card">
-        <div className="phone-takeaway-heading"><Lightbulb size={16} style={{ color: "var(--color-gold)" }} /><h2 ref={takeawayHeadingRef} tabIndex={-1}>Takeaway</h2></div>
+        <div className="phone-takeaway-heading"><Lightbulb size={16} style={{ color: "var(--color-gold)" }} /><h2>Takeaway</h2></div>
         <p><EmphasizedText text={reveal.takeaway || teaching.explanation} phrases={reveal.takeaway ? reveal.takeawayEmphasis : reveal.explanationEmphasis} renderText={keepCompounds} /></p>
-        {reveal.takeaway && teaching.explanation && teaching.explanation !== reveal.takeaway && <p style={{ color: "var(--color-ink-dim)" }}><EmphasizedText text={teaching.explanation} phrases={reveal.explanationEmphasis} renderText={keepCompounds} /></p>}
+        {solo && primarySource ? <div className="solo-fit-source" data-role="solo-fit-source">
+          <span>Source</span>
+          {primarySource.url
+            ? <a href={primarySource.url} target="_blank" rel="noreferrer">{primarySource.label}</a>
+            : <span>{primarySource.label}</span>}
+        </div> : null}
+        {detailText && <p data-fit-more-item="" style={{ color: "var(--color-ink-dim)" }}>{detail}</p>}
+        {solo && (detailText || reveal.citations.length > 0 || formatReasons.length > 0) ? <SoloMore title="Takeaway">
+          {/* Only the smallest reveal may fold the question out of the main view.
+              Preserve the complete original question and scenario in More. */}
+          {revealStemText ? <section className="solo-more-sheet__question">
+            <h3>Question</h3>
+            <p><EmphasizedText text={revealStemText} phrases={question?.emphasis} renderText={keepCompounds} /></p>
+            {revealScenarioText ? <p>{keepCompounds(revealScenarioText)}</p> : null}
+          </section> : null}
+          {formatReasons.length > 0 ? <section className="solo-more-sheet__question">
+            <h3>Why each one</h3>
+            <ul className="solo-more-sheet__list">{formatReasons.map((entry) => <li key={entry.name}><strong>{entry.name}</strong> {keepCompounds(entry.reason)}</li>)}</ul>
+          </section> : null}
+          {detailText ? <p className="solo-more-sheet__lead">{detail}</p> : null}
+          {citations}
+        </SoloMore> : null}
       </section>
-      {!compactContinuation && reveal.citations.length > 0 && <section data-role="reveal-citations" >{reveal.citations.map((citation) => citation.url ? <a key={`${citation.label}:${citation.url}`} href={citation.url} target="_blank" rel="noreferrer" style={{ color: "var(--color-gold)", minHeight: "var(--kit-touch)", display: 'inline-flex', alignItems: 'center' }}>{citation.label}</a> : <span key={citation.label} style={{ color: "var(--color-ink-dim)" }}>{citation.label}</span>)}</section>}
+      {!compactContinuation && citations ? (solo ? <div data-fit-more-item="" className="solo-fit-more-group">{citations}</div> : citations) : null}
     </> : null}
-    {compactContinuation && mainVisible && showReactionContinuation && !(compactOrderResult && resultStepCount > 1) && <button type="button" ref={openContinuationButtonRef} data-action="show-reveal-reactions" onClick={() => { cuePhoneChrome(); setCompactPage('reactions'); }} className="phone-reveal-continue" style={{ minHeight: "var(--kit-touch)", paddingInline: "var(--kit-space-12)", borderRadius: "var(--kit-space-8)", border: "1px solid var(--color-hairline)", backgroundColor: "var(--color-panel-navy)", color: "var(--color-ink)" }}>{continuationLabel}</button>}
+    {compactContinuation && mainVisible && showReactionContinuation && !(compactOrderResult && resultStepCount > 1) && <button type="button" ref={openContinuationButtonRef} data-action="show-reveal-reactions" onClick={() => { cuePhoneChrome(); setCompactPage('reactions'); }} className="phone-reveal-continue">{continuationLabel}</button>}
     <section data-role="phone-reveal-reactions-page" hidden={!reactionsVisible} className="phone-reveal-reactions-page">
       {compactContinuation && <><p ref={continuationHeadingRef} tabIndex={-1} role="heading" aria-level={2} className="phone-reveal-page-label">{continuationLabel}</p>{showsTakeaway && reveal.citations.length > 0 && <section data-role="reveal-citations" >{reveal.citations.map((citation) => citation.url ? <a key={`${citation.label}:${citation.url}`} href={citation.url} target="_blank" rel="noreferrer" style={{ color: "var(--color-gold)", minHeight: "var(--kit-touch)", display: 'inline-flex', alignItems: 'center' }}>{citation.label}</a> : <span key={citation.label} style={{ color: "var(--color-ink-dim)" }}>{citation.label}</span>)}</section>}</>}
       {onReaction && <PhoneReactions key={question?.questionInstanceId ?? reveal.answerToken} questionInstanceId={question?.questionInstanceId} onReaction={onReaction} onSent={() => continuationBackButtonRef.current?.focus()} />}
-      {compactContinuation && <button type="button" ref={continuationBackButtonRef} data-action="return-reveal-main" onClick={() => { cuePhoneChrome(); setCompactPage('main'); }} className="phone-reveal-return" style={{ minHeight: "var(--kit-touch)", paddingInline: "var(--kit-space-12)", borderRadius: "var(--kit-space-8)", border: "1px solid var(--color-hairline)", backgroundColor: 'transparent', color: "var(--color-ink)" }}>Back</button>}
+      {compactContinuation && <button type="button" ref={continuationBackButtonRef} data-action="return-reveal-main" onClick={() => { cuePhoneChrome(); setCompactPage('main'); }} className="phone-reveal-return">Back</button>}
     </section>
   </div>;
 });

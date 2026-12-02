@@ -969,13 +969,18 @@ test('offline Closing portrait with the pager revealed: clicking Previous/Next o
     await pager.waitFor();
     await page.evaluate(() => document.querySelector('[data-role="closing-offline-pager"]')?.setAttribute('data-revealed', 'true'));
     await page.waitForFunction(() => document.querySelector('[data-role="closing-offline-pager"]')?.getAttribute('data-revealed') === 'true');
-    assert.equal((await page.locator('.closing-offline-pager__count').textContent()).trim(), '1 / 2', 'a real 8-question, portrait 3-per-page run');
+    // The stage settles its format a beat after a test jumps straight into Closing. Wait for the closing screen to
+    // carry the format under test, so the page count is read from that layout and not the widescreen default.
+    // 8 questions make 3 portrait pages (3 per page) and 2 widescreen pages (6 per page).
+    const pages = 3;
+    await page.waitForFunction(() => document.querySelector('[data-role="closing-screen"]')?.getAttribute('data-format') === 'portrait');
+    assert.equal((await page.locator('.closing-offline-pager__count').textContent()).trim(), `1 / ${pages}`, 'a real 8-question, portrait 3-per-page run');
     await page.locator('[data-role="closing-offline-next"]').click();
-    await page.waitForFunction(() => document.querySelector('.closing-offline-pager__count')?.textContent?.trim() === '2 / 2');
+    await page.waitForFunction((pages) => document.querySelector('.closing-offline-pager__count')?.textContent?.trim() === `2 / ${pages}`, pages);
     assert.equal(await page.evaluate(() => window.lifeStore.getState().phase), 'closing', 'Next must not have left Closing (no RESET, no Finish)');
     assert.equal(await page.evaluate(() => window.lifeStore.getState().sessionId), 'pager-click-safety', 'Next must not have fired Play again (a real session RESET)');
     await page.locator('[data-role="closing-offline-prev"]').click();
-    await page.waitForFunction(() => document.querySelector('.closing-offline-pager__count')?.textContent?.trim() === '1 / 2');
+    await page.waitForFunction((pages) => document.querySelector('.closing-offline-pager__count')?.textContent?.trim() === `1 / ${pages}`, pages);
     assert.equal(await page.evaluate(() => window.lifeStore.getState().phase), 'closing', 'Previous must not have left Closing (no RESET, no Finish)');
     assert.equal(await page.evaluate(() => window.lifeStore.getState().sessionId), 'pager-click-safety', 'Previous must not have fired Play again (a real session RESET)');
     assert.deepEqual(errors, []);

@@ -5,3 +5,9 @@ import "./looks.css";
 import "./studio.css";
 import "./casefile.css";
 import "./seventies.css";
+// Solo play's own surfaces in each look (2026-11-12).
+import "./solo-looks.css";
+// The backer card and each look's text lift (2026-11-12).
+import "./readability.css";
+// The site pages, the 404 and the invalid room link (2026-11-13).
+import "./page-looks.css";

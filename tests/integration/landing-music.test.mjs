@@ -112,7 +112,6 @@ test('the entry speaker toggle starts the walk-in track, reads Music with a pres
 for (const destination of [
   { label: 'Join', buttonName: 'Join a game', matchesUrl: (url) => url.pathname.endsWith('/join') },
   { label: 'Host', buttonName: 'Host a game', matchesUrl: (url) => url.searchParams.get('host') === '1' },
-  { label: 'Solo', buttonName: 'Play on your own', matchesUrl: (url) => url.pathname.endsWith('/play') },
 ]) {
   test(`leaving for ${destination.label} stops the landing track before/at the navigation, and leaves the show's mute state untouched`, { timeout: 60_000 }, async () => {
     await withViteAndBrowser({}, async ({ url: origin, browser }) => {
@@ -143,6 +142,39 @@ for (const destination of [
     });
   });
 }
+
+// Solo stays in the page now (Kevin, 2026-11-12: "Is the music carrying throughout too?"), so the landing track is not
+// cut before a page load. It fades out under solo's topic bed instead (journey-music.ts), and it still never writes the
+// show's mute preference.
+test('leaving for Solo fades the landing track out under the topics bed, and leaves the saved mute preference untouched', { timeout: 60_000 }, async () => {
+  await withViteAndBrowser({}, async ({ url: origin, browser }) => {
+    const page = await browser.newPage();
+    await seedShowMuted(page);
+    await page.addInitScript(installFakeAudio);
+    await page.goto(`${origin}/`);
+    await page.locator('#root').waitFor();
+
+    await page.getByRole('button', { name: 'Music', pressed: false }).click();
+    await page.waitForFunction(() => {
+      const log = JSON.parse(sessionStorage.getItem('landingAudioLog') || '[]');
+      return log.some((entry) => entry.type === 'play');
+    });
+
+    await page.getByRole('button', { name: 'Play on your own' }).click();
+    await page.waitForURL((url) => url.pathname.endsWith('/play'));
+    await page.locator('[data-role="solo-topics"]').waitFor();
+    // The cut the entry button makes is taken back at once (a play right after it), and the fade then ends in a pause.
+    await page.waitForFunction(() => {
+      const log = JSON.parse(sessionStorage.getItem('landingAudioLog') || '[]');
+      return log.length >= 5 && log.at(-1).type === 'pause';
+    }, null, { timeout: 5_000 });
+    const log = JSON.parse(await page.evaluate(() => sessionStorage.getItem('landingAudioLog')));
+    assert.deepEqual(log.map((entry) => entry.type), ['created', 'play', 'pause', 'play', 'pause'], 'started, cut, taken back, then faded out');
+
+    const muteKey = await page.evaluate(() => localStorage.getItem('vrc_audio_muted'));
+    assert.equal(muteKey, 'true', "the hand-off never writes the show's saved mute preference");
+  });
+});
 
 test('a synthetic pagehide event stops the music, the exact mechanism a footer link departure relies on', { timeout: 60_000 }, async () => {
   await withViteAndBrowser({}, async ({ url: origin, browser }) => {

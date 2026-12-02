@@ -2,6 +2,7 @@ import React, { type ReactNode } from 'react';
 import { SiteBrand } from './SiteBrand';
 import { tapUi } from '../../engine/audio-cues';
 import { StageCones } from '../../components/show/StageCones';
+import { LookPageArt } from '../../looks/LookPageArt';
 import './site-page.css';
 
 export const SITE_NAV_LINKS: ReadonlyArray<{ href: string; label: string }> = [
@@ -28,6 +29,7 @@ export const SitePage: React.FC<SitePageProps> = React.memo(({ eyebrow, title, l
   const currentPath = typeof window === 'undefined' ? '' : window.location.pathname.replace(/\/$/, '') || '/';
   return (
   <div className="site-page" data-screen="site-page">
+    <LookPageArt />
     <StageCones calm />
     <header className="site-page-nav">
       <a className="site-page-brand" href="/" onClick={() => tapUi()} aria-label="Vax or Fiction? Home">
@@ -53,14 +55,14 @@ export const SitePage: React.FC<SitePageProps> = React.memo(({ eyebrow, title, l
     <footer className="site-page-footer">
       <a className="site-page-cta" href="/" onClick={() => tapUi()}>
         <span className="site-page-cta-dot" aria-hidden="true" />
-        Back to the game
+        Home
       </a>
       <nav className="site-page-footer-links" aria-label="More pages">
         {SITE_NAV_LINKS.map((link) => (
           <a key={link.href} href={link.href} onClick={() => tapUi()}>{link.label}</a>
         ))}
       </nav>
-      <p className="site-page-footer-fine">Vax or Fiction? is made by a pharmacist.</p>
+      <p className="site-page-footer-fine">Made by Kevin Madden, PharmD.</p>
     </footer>
   </div>
   );

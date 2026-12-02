@@ -107,50 +107,63 @@ test('a device with blocked storage still shows the pick for this page and never
   assert.equal(readRememberedLook(memoryStorage({ [REMEMBERED_LOOK_KEY]: 'junk' })), null, 'a remembered value that names no look is ignored');
 });
 
-test('the phone fallback: with no flag and no room look a phone shows Today, the flag still works, and a phone never reads the host pick', () => {
+test('the phone rule: the flag, then the room look, then this device\'s own pick, then Today', () => {
   assert.equal(resolvePhoneLook({ flag: null }), 'today');
   assert.equal(resolvePhoneLook({ flag: lookFlag('?room=ABCD') }), 'today');
   assert.equal(resolvePhoneLook({ flag: lookFlag('?look=nonsense') }), 'today', 'a look this build does not know falls back to Today');
   assert.equal(resolvePhoneLook({ flag: lookFlag('?look=casefile') }), 'casefile', 'the testing flag still works on a phone');
+  // 2026-11-12: one pick per device carries everywhere, a phone's join screen included, but a hosted game wears the host's look.
+  assert.equal(resolvePhoneLook({ flag: null, room: null, remembered: 'studio' }), 'studio', 'with no room look a phone wears its own pick');
+  assert.equal(resolvePhoneLook({ flag: null, room: 'seventies', remembered: 'studio' }), 'seventies', 'the host\'s look wins over the phone\'s own pick');
+  assert.equal(resolvePhoneLook({ flag: null, room: 'today', remembered: 'studio' }), 'today', 'a host in Today puts every phone in Today');
+  assert.equal(resolvePhoneLook({ flag: 'casefile', room: 'seventies', remembered: 'studio' }), 'casefile', 'the flag wins over both');
   const phone = readFileSync(resolve(repoRoot, 'src/phone/PhoneSuite.tsx'), 'utf8');
-  assert.match(phone, /resolvePhoneLook/, 'the phone suite resolves its look through the phone rule');
-  assert.doesNotMatch(phone, /host-look|readRememberedLook|REMEMBERED_LOOK_KEY|resolveHostLook|vof:show-look|localStorage/, 'and never reaches for the host pick or the device memory');
+  assert.match(phone, /resolvePhoneLook\(\{ flag: flags\.look, room: room\.look, remembered: flags\.remembered \}\)/, 'the phone suite resolves its look through the phone rule with all three sources');
+  assert.match(phone, /remembered: readRememberedLook\(\)/, 'and reads the device pick once, at load');
   const rule = readFileSync(resolve(repoRoot, 'src/looks/look.ts'), 'utf8');
   const phoneRule = rule.slice(rule.indexOf('export function resolvePhoneLook'), rule.indexOf('/* ---- What a page'));
   assert.ok(phoneRule.length > 40 && phoneRule.includes('sources.flag'), 'the phone rule was found');
-  assert.doesNotMatch(phoneRule, /remembered|readRememberedLook|localStorage|vof:show-look/, 'and the rule itself reads neither the host pick nor the device memory');
-  // The same device with the host pick remembered still opens a phone on Today: the browser's own storage is in
-  // reach here, and nothing on a phone reads it.
+  assert.doesNotMatch(phoneRule, /readRememberedLook|localStorage|vof:show-look/, 'and the rule itself stays pure: it is handed the pick and never reads storage');
+  // The host page reads the same remembered pick the landing screen writes.
   const scope = globalThis as unknown as { window?: unknown };
   const before = scope.window;
   scope.window = { localStorage: memoryStorage({ [REMEMBERED_LOOK_KEY]: 'studio' }), location: { search: '' } };
   try {
     assert.equal(readRememberedLook(), 'studio', 'control: the remembered pick is reachable from this page');
-    assert.equal(resolvePhoneLook({ flag: lookFlag('') }), 'today', 'a phone does not read it');
-    assert.equal(createHostLookStore().getState().look, 'studio', 'control: the host page does read it');
+    assert.equal(createHostLookStore().getState().look, 'studio', 'the host page and every device-look page read it');
   } finally {
     if (before === undefined) delete scope.window;
     else scope.window = before;
   }
 });
 
-test('solo play and the site pages mount no look, so they show Today', () => {
+test('the landing screen, solo play and the site pages wear this device\'s look, and the shared phone screens mount none', () => {
   const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (
     entry.isDirectory() ? walk(join(dir, entry.name)) : /\.(ts|tsx)$/.test(entry.name) ? [join(dir, entry.name)] : []
   ));
   const roots = walk(resolve(repoRoot, 'src')).filter((file) => /LookRoot|useHostLook|host-look/.test(readFileSync(file, 'utf8')) && !relative(resolve(repoRoot, 'src'), file).startsWith('looks'));
   assert.deepEqual(roots.map((file) => relative(repoRoot, file)).sort(), [
+    'src/App.tsx',
     'src/network/host-live-link.ts',
     'src/phone/PhoneSuite.tsx',
     'src/presentation/PresentationSuite.tsx',
     'src/screens/Preflight.tsx',
-  ], 'only the host page, its setup, the host link that carries the host pick to phones and the room phone take part in looks');
-  // Solo plays on PhoneScreens, which the room phone shares, so the look root must sit in PhoneSuite and never in PhoneScreens.
+  ], 'the app root (landing, solo, site pages), the host page, its setup, the host link and the room phone take part in looks');
+  const app = readFileSync(resolve(repoRoot, 'src/App.tsx'), 'utf8');
+  // The landing, solo and the site pages are one in-page journey (journey-nav.ts, 2026-11-12), served by JourneyRoot
+  // inside one DeviceLookRoot, so the device's look holds across every move in place.
+  const journey = app.slice(app.indexOf('function JourneyRoot'));
+  assert.ok(journey.length > 200, 'the journey root was found');
+  const lookRoot = /<DeviceLookRoot>([\s\S]*)<\/DeviceLookRoot>/.exec(journey)?.[1] ?? '';
+  assert.match(lookRoot, /<SitePageComponent /, 'the site pages wear the device look');
+  assert.match(lookRoot, /<Entry /, 'the landing screen wears the device look');
+  assert.match(lookRoot, /<SoloSuite \/>/, 'solo play wears the device look');
+  // Solo plays on PhoneScreens, which the room phone shares, so each suite mounts its own root and PhoneScreens mounts none.
   const phoneSource = readFileSync(resolve(repoRoot, 'src/phone/PhoneSuite.tsx'), 'utf8');
   const screens = phoneSource.slice(phoneSource.indexOf('export const PhoneScreens'), phoneSource.indexOf('export const PhoneSuite'));
   assert.ok(screens.length > 1000, 'the shared phone screens were found');
-  assert.doesNotMatch(screens, /LookRoot|resolvePhoneLook|lookFlag/, 'solo shares these screens, so they mount no look');
-  assert.match(phoneSource.slice(phoneSource.indexOf('export const PhoneSuite')), /<LookRoot look=\{look\} patterns=\{patterns\}>/, 'only the room phone mounts the root');
+  assert.doesNotMatch(screens, /LookRoot|resolvePhoneLook|lookFlag/, 'the shared screens mount no look');
+  assert.match(phoneSource.slice(phoneSource.indexOf('export const PhoneSuite')), /<LookRoot look=\{look\} patterns=\{patterns\}>/, 'the room phone mounts its own root');
   // Out of any look root every component reads Today.
   const bare = renderToStaticMarkup(React.createElement(React.Fragment, null, React.createElement(LookStage), React.createElement(LookPhoneArt)));
   assert.equal(bare, '', 'no root, no art');

@@ -1,0 +1,145 @@
+/* The og card's own layout over the landing page's stage. Tokens only; spacing on the 4 to 64 scale. Every line of
+   text is at least 28px here, so it still reads at 14px when a chat bubble shows the card at 600 by 315. */
+html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: var(--color-stage-deep); }
+
+.entry-screen.og-card {
+  width: 1200px;
+  height: 630px;
+  display: grid;
+  grid-template-columns: 1fr 488px;
+  align-items: center;
+  gap: var(--kit-space-32);
+  padding: var(--kit-space-48) var(--kit-space-64) var(--kit-space-48) var(--kit-space-48);
+  box-sizing: border-box;
+}
+
+/* Stronger beams than the calm landing: two soft shafts that cross behind the wordmark and the card. */
+.og-card__beams {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(112deg, transparent 18%, color-mix(in srgb, var(--color-vax) 16%, transparent) 30%, transparent 44%),
+    linear-gradient(68deg, transparent 52%, color-mix(in srgb, var(--color-fiction) 14%, transparent) 66%, transparent 80%),
+    radial-gradient(42% 60% at 30% 40%, color-mix(in srgb, var(--color-vax) 14%, transparent), transparent 70%),
+    radial-gradient(40% 60% at 78% 48%, color-mix(in srgb, var(--color-gold) 12%, transparent), transparent 70%);
+}
+
+.og-card__brand {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--kit-space-32);
+}
+
+.og-card .entry-hero-art.og-card__mark {
+  --wordmark-size: 200px;
+  width: auto;
+}
+
+/* The syringe glint: a small white flare on the barrel, where the stage light catches it. */
+.og-card__glint {
+  position: absolute;
+  top: 9%;
+  right: 13%;
+  width: var(--kit-space-48);
+  height: var(--kit-space-48);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-light) 85%, transparent), color-mix(in srgb, var(--color-vax) 30%, transparent) 45%, transparent);
+  filter: blur(1px);
+  pointer-events: none;
+}
+
+.og-card .entry-kicker.og-card__hook {
+  margin: 0;
+  max-width: 13em;
+  font-size: 34px;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow: 0 0 var(--kit-space-24) color-mix(in srgb, var(--color-gold) 40%, transparent);
+}
+
+.og-card__claim {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: var(--kit-space-24);
+  padding: var(--kit-space-32);
+  border: 1px solid var(--kit-glass-border);
+  border-radius: var(--kit-radius-card);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--color-light) 7%, transparent), transparent 40%),
+    var(--kit-glass-fill-strong);
+  box-shadow:
+    var(--kit-rim),
+    0 var(--kit-space-24) var(--kit-space-64) var(--color-shadow-deep),
+    0 0 var(--kit-space-64) color-mix(in srgb, var(--color-gold) 14%, transparent);
+  transform: rotate(-3deg);
+}
+
+.og-card__eyebrow {
+  margin: 0;
+  color: var(--color-gold);
+  font-family: var(--kit-font-mono);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+
+.og-card__statement {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.og-card__answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--kit-space-16);
+}
+
+/* Glowing show tiles in the wordmark's own two colours. */
+.og-card__answer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 72px;
+  border: 4px solid;
+  border-radius: var(--kit-radius-16);
+  color: var(--color-ink);
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.og-card__answer--fact {
+  border-color: var(--color-vax);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-vax) 34%, var(--color-stage-deep)), color-mix(in srgb, var(--color-answer-true) 30%, var(--color-stage-deep)));
+  box-shadow: 0 0 var(--kit-space-32) color-mix(in srgb, var(--color-vax) 50%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-light) 25%, transparent);
+}
+
+.og-card__answer--fiction {
+  border-color: var(--color-fiction);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-fiction) 34%, var(--color-stage-deep)), color-mix(in srgb, var(--color-answer-false) 30%, var(--color-stage-deep)));
+  box-shadow: 0 0 var(--kit-space-32) color-mix(in srgb, var(--color-fiction) 50%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-light) 25%, transparent);
+}
+
+/* Finish: a soft vignette and a faint film grain over everything. */
+.og-card__finish {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 100% at 50% 45%, transparent 55%, color-mix(in srgb, var(--color-void) 45%, transparent)),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch' seed='7'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.06 0'/></filter><rect width='200' height='200' filter='url(%23n)'/></svg>");
+}

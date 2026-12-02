@@ -1,5 +1,5 @@
 import type { Question } from '../data/types';
-import { answerLine, asksForReply, kindOptions, questionKind, rightToken } from '../engine/kinds';
+import { answerLine, asksForReply, kindOptions, questionKind, rightToken, validChoice } from '../engine/kinds';
 import { wirePhrases } from './emphasis-bound';
 import type {
   PublicQuestion,
@@ -120,6 +120,7 @@ export function projectPublicQuestion(
   }
 
   const decodeChoice = (choice: string): string | null => {
+    if (kind === 'sort' || kind === 'match' || kind === 'due') return validChoice(source, choice) ? choice : null;
     if (kind !== 'order') return canonicalOptions.some((option) => option.token === choice) ? choice : null;
     const publicParts = choice.split('-');
     if (publicParts.length !== publicToCanonical.size || new Set(publicParts).size !== publicParts.length) return null;
@@ -128,6 +129,7 @@ export function projectPublicQuestion(
   };
 
   const encodeChoice = (choice: string): string | null => {
+    if (kind === 'sort' || kind === 'match' || kind === 'due') return validChoice(source, choice) ? choice : null;
     if (kind !== 'order') return canonicalOptions.some((option) => option.token === choice) ? choice : null;
     const canonicalParts = choice.split('-');
     const encoded = canonicalParts.map((token) => canonicalToPublic.get(token));
@@ -153,6 +155,12 @@ export function projectPublicQuestion(
       // which-patient question asks that. A binary one whose text mentions a reply (season-2 q8) stays true or false.
       ...(kind === 'which-patient' && asksForReply(source) ? { reply: true } : {}),
       ...(emphasis ? { emphasis } : {}),
+      ...((kind === 'binary' && source.format === 'swipe') || (kind === 'estimate' && (source.format === 'slide' || source.format === 'meter')) ? { format: source.format } : {}),
+      ...(kind === 'sort' && source.sort ? { sort: { buckets: [...source.sort.buckets] as [string, string], items: source.sort.items.map((item) => item.text) } } : {}),
+      ...(kind === 'match' && source.pairs ? { match: { lefts: source.pairs.map((pair) => pair.left), rights: source.pairs.map((pair) => pair.right) } } : {}),
+      ...(kind === 'spot' && source.spot ? { spot: { lines: source.spot.lines.map((line) => ({ who: line.who, text: line.text })) } } : {}),
+      ...(kind === 'due' && source.due ? { due: { vaccine: source.due.vaccine, patients: source.due.patients.map((patient) => ({ name: patient.name, detail: patient.detail })) } } : {}),
+      ...(kind === 'craft' && source.craft ? { craft: { patientLine: source.craft.patientLine } } : {}),
     },
     decodeChoice,
     encodeChoice,
@@ -178,6 +186,11 @@ export function projectPublicReveal(source: Question): PublicReveal {
   return {
     answerLabel: answerLine(source),
     answerToken: rightToken(source),
+    // Slide only (solo): the relay's reveal guard (guards.ts) takes no extra keys, so a hosted estimate never carries it.
+    ...(questionKind(source) === 'estimate' && (source.format === 'slide' || source.format === 'meter') && Number.isFinite(Number(source.estimate?.value)) ? { answerValue: Number(source.estimate!.value) } : {}),
+    ...(questionKind(source) === 'spot' && source.spot ? { formatNotes: { correction: source.spot.correction } } : {}),
+    ...(questionKind(source) === 'due' && source.due ? { formatNotes: { notes: source.due.patients.map((patient) => patient.reason) } } : {}),
+    ...(questionKind(source) === 'craft' && source.craft ? { formatNotes: { notes: source.craft.responses.map((response) => response.why) } } : {}),
     // Keep the existing relay shape so cached phones and both relay backends
     // receive the complete answer. New phones render this block as a list.
     explanation: questionKind(source) === 'order'

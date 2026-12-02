@@ -13,6 +13,7 @@ import { ShowChrome } from '../components/show/ShowChrome';
 import { ScoreBoard } from '../components/show/ScoreBoard';
 import { tapUi } from '../engine/audio-cues';
 import { EmphasizedText } from '../components/EmphasizedText';
+import { useDebriefOpen } from '../debrief/debrief-open';
 
 export type ClosingBeatId = 'accuracy' | 'myths' | 'streak' | 'team-gap' | 'adoption' | 'all';
 
@@ -332,6 +333,13 @@ export const Closing: React.FC<ClosingProps> = React.memo(({
     tapUi();
     dispatch({ type: 'RESET' });
   };
+  // Frontline readiness (2026-11-13): the facilitator debrief opens over this screen in the host tab, from the room's
+  // own counts in memory. Only a room with real phone answers has anything to debrief (VOF-22).
+  const openDebrief = useDebriefOpen((state) => state.setOpen);
+  const handleDebrief = () => {
+    tapUi();
+    openDebrief(true);
+  };
 
   const showScores = closingPage === 'scores' && hasScoresPage;
   const showTakeawaysPage = closingPage === 'takeaways' && hasDedicatedTakeawayPage;
@@ -479,6 +487,9 @@ export const Closing: React.FC<ClosingProps> = React.memo(({
                 </nav>
               )}
               <nav className="closing-recap-actions" aria-label="Session actions">
+                {recap.hasAnswers && (
+                  <button type="button" data-role="closing-debrief" className="facilitator-press" onClick={handleDebrief}>Team debrief</button>
+                )}
                 <button type="button" data-role="closing-restart" className="facilitator-press" onClick={handleRestart}>Play again</button>
                 <button type="button" data-role="closing-main-menu" className="facilitator-press" onClick={handleMainMenu}>Back to main menu</button>
                 <button type="button" data-role="closing-complete" className="facilitator-press" onClick={handleComplete}>Finish</button>

@@ -35,6 +35,40 @@
     }
     return idOf(element, 'e');
   };
+  // Decoded effects (2026-11-12, src/engine/sfx-engine.ts): an effect now plays as a decoded buffer, not an element.
+  // Its fetch and decode are tagged with the file, so each start records the same 'play' cue an element play did.
+  const bytesFile = new WeakMap();
+  const bufferFile = new WeakMap();
+  const nativeFetch = window.fetch && window.fetch.bind(window);
+  if (nativeFetch) {
+    window.fetch = async (input, init) => {
+      const response = await nativeFetch(input, init);
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (/\.mp3(\?|$)/.test(url)) {
+        const read = response.arrayBuffer.bind(response);
+        response.arrayBuffer = async () => { const bytes = await read(); bytesFile.set(bytes, fileOf(url)); return bytes; };
+      }
+      return response;
+    };
+  }
+  if (window.BaseAudioContext) {
+    const nativeDecode = BaseAudioContext.prototype.decodeAudioData;
+    BaseAudioContext.prototype.decodeAudioData = function decodeAudioData(bytes, ...rest) {
+      const file = bytesFile.get(bytes);
+      const pending = nativeDecode.call(this, bytes, ...rest);
+      if (file && pending && typeof pending.then === 'function') pending.then((buffer) => { bufferFile.set(buffer, file); }, () => {});
+      return pending;
+    };
+  }
+  if (window.AudioBufferSourceNode) {
+    const nativeStart = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function start(...args) {
+      const file = this.buffer ? bufferFile.get(this.buffer) : undefined;
+      if (file) event('play', { id: idOf(this, 'b'), file, buffer: true });
+      return nativeStart.apply(this, args);
+    };
+  }
+
   const mediaProto = HTMLMediaElement.prototype;
   const nativePlay = mediaProto.play;
   mediaProto.play = function play(...args) {

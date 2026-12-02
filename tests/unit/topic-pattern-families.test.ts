@@ -10,6 +10,8 @@ import { projectPublicQuestion } from '../../src/network/projection';
 import { PATTERN_FAMILIES, stemKey, type PatternFamilyId } from '../../src/looks/patterns/families';
 import { familyForStatement } from '../../src/looks/patterns/topic-map';
 import { STEM_FAMILY } from '../../src/looks/patterns/topic-index';
+import { SOLO_CONVERSIONS } from '../../src/data/decks/topics/conversions';
+import { SOLO_ADDITIONS } from '../../src/data/decks/topics/additions';
 import { THEME_FAMILY, deriveIndex, loadDecks, renderIndex } from '../../scripts/pattern-index-lib.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '../..');
@@ -44,7 +46,7 @@ test('the committed index is exactly what the decks and the solo topics derive, 
   const decks = await loadDecks();
   const derived = deriveIndex(decks);
   assert.deepEqual(derived.problems, [], 'the derivation finds nothing wrong');
-  assert.equal(derived.rows.length, Object.values(decks).reduce((sum, deck) => sum + deck.questions.length, 0), 'every question is in it');
+  assert.equal(derived.rows.length, Object.values(decks).reduce((sum, deck) => sum + deck.questions.length, 0) + SOLO_CONVERSIONS.length + SOLO_ADDITIONS.length, 'every question is in it, solo conversions and additions included');
   assert.equal(
     readFileSync(resolve(repoRoot, 'src/looks/patterns/topic-index.ts'), 'utf8'),
     renderIndex(derived.byKey),
@@ -111,26 +113,37 @@ function webpHeader(file: string): { width: number; height: number; alpha: boole
   return { width: 1 + bytes.readUIntLE(24, 3), height: 1 + bytes.readUIntLE(27, 3), alpha: (bytes[20]! & 0x10) !== 0 };
 }
 
-test('every family has one tile, a square WebP mask with an alpha channel, and the folder holds nothing else', () => {
+test('every family lists its original tile first and every tile is a square WebP mask with an alpha channel, and the folder holds nothing else', () => {
   const dir = resolve(repoRoot, 'public/pattern-art');
   // Everything under public/ is served at a public URL, so the folder holds the tiles and nothing else. The note on how they
   // were made, and the prompts, are kept in docs/art.
   assert.ok(existsSync(resolve(repoRoot, 'docs/art/pattern-tiles/README.md')), 'the note on how the tiles were made is kept in docs/art');
-  assert.deepEqual(readdirSync(dir).sort(), FAMILIES.map((family) => `${family}.webp`).sort(), 'one tile per family and no stray file, no README included');
+  const tiles = FAMILIES.flatMap((family) => PATTERN_FAMILIES[family].tiles.map((tile) => ({ family, ...tile })));
+  assert.deepEqual(readdirSync(dir).sort(), tiles.map((tile) => `${tile.file}.webp`).sort(), 'every listed tile is in the folder, once, and no stray file, no README included');
   let total = 0;
   for (const family of FAMILIES) {
-    const file = resolve(dir, `${family}.webp`);
-    const { width, height, alpha } = webpHeader(file);
-    assert.equal(width, height, `${family}: the tile is square so it repeats without a seam shift`);
-    assert.ok(width >= 512 && width <= 2048, `${family}: a tile of ${width}px draws crisply and stays light`);
-    assert.ok(alpha, `${family}: the shape is in the alpha channel, since the layer uses the tile as a mask`);
-    const bytes = readFileSync(file).byteLength;
-    assert.ok(bytes <= 160 * 1024, `${family}: a tile loads with a question, so it stays light (${bytes} bytes)`);
-    total += bytes;
-    const { scale } = PATTERN_FAMILIES[family];
-    assert.ok(scale >= 0.5 && scale <= 2, `${family}: its tile scale (${scale}) stays within half and double the base`);
+    const list = PATTERN_FAMILIES[family].tiles;
+    assert.ok(list.length >= 1, `${family}: has at least one tile`);
+    assert.equal(list[0]!.file, family, `${family}: its first tile is its original, ${family}.webp`);
+    for (const tile of list.slice(1)) {
+      // A take is named for its generated original in docs/art/pattern-tiles/sources/ (RSV starts at c, since sources/rsv-b.jpg is an earlier unused take).
+      assert.match(tile.file, new RegExp(`^${family}-[b-z]$`), `${family}: its takes are named ${family}-b, ${family}-c and so on`);
+      assert.ok(existsSync(resolve(repoRoot, `docs/art/pattern-tiles/sources/${tile.file}.jpg`)), `${tile.file}: its generated original is kept in docs/art/pattern-tiles/sources`);
+    }
   }
-  assert.ok(total <= 1.1 * 1024 * 1024, `the fourteen tiles stay near one megabyte together (${total} bytes), and a page loads one`);
+  for (const { family, file: name, scale } of tiles) {
+    const file = resolve(dir, `${name}.webp`);
+    const { width, height, alpha } = webpHeader(file);
+    assert.equal(width, height, `${name}: the tile is square so it repeats without a seam shift`);
+    assert.ok(width >= 512 && width <= 2048, `${name}: a tile of ${width}px draws crisply and stays light`);
+    assert.ok(alpha, `${name}: the shape is in the alpha channel, since the layer uses the tile as a mask`);
+    const bytes = readFileSync(file).byteLength;
+    assert.ok(bytes <= 160 * 1024, `${name}: a tile loads with a question, so it stays light (${bytes} bytes)`);
+    total += bytes;
+    assert.ok(scale >= 0.7 && scale <= 1.6, `${family} ${name}: its tile scale (${scale}) stays within the measured 0.7 to 1.6`);
+  }
+  // A page loads one tile per question, so the folder's size is what the deploy carries, not what a player downloads.
+  assert.ok(total <= tiles.length * 110 * 1024, `the tiles stay near 110 KB each on average (${total} bytes over ${tiles.length})`);
 });
 
 function sourceFiles(dir: string): string[] {
@@ -143,7 +156,12 @@ function sourceFiles(dir: string): string[] {
 test('nothing ships unused: the pattern folder is the texture layer and its setting, with no line or silhouette code and no icon set', () => {
   const dir = resolve(repoRoot, 'src/looks/patterns');
   assert.deepEqual(readdirSync(dir).sort(), [
-    'TopicPattern.tsx', 'TopicPatternSlot.tsx', 'families.ts', 'pattern-setting.ts', 'patterns.css', 'phone-topic.ts', 'quiet-viewer.ts', 'topic-index.ts', 'topic-map.ts',
+    'TopicPattern.tsx', 'TopicPatternSlot.tsx',
+    // Solo backdrop variety (2026-11-12): which tile, at which placement, behind each solo screen.
+    'backdrop-plan.ts',
+    'families.ts', 'pattern-setting.ts', 'patterns.css', 'phone-topic.ts', 'quiet-viewer.ts', 'topic-index.ts', 'topic-map.ts',
+    // Perf pass (2026-11-12): warms a solo round's tiles before its questions ask, through the layer's own loader.
+    'warm-tiles.ts',
   ]);
   assert.equal(existsSync(resolve(dir, 'icons.ts')), false, 'the icon set stays out');
   const text = sourceFiles(dir).map((file) => readFileSync(file, 'utf8')).join('\n');
@@ -152,12 +170,13 @@ test('nothing ships unused: the pattern folder is the texture layer and its sett
 
 test('the pattern loads only when a question needs it: nothing outside the pattern folder imports its layer, its styles or its index', () => {
   const srcRoot = resolve(repoRoot, 'src');
-  const importing = /(?:import\s*\(|import\s+|from\s+)['"][^'"]*patterns\/(?:TopicPattern|patterns\.css|topic-map|topic-index|families)['"]/;
+  const importing = /(?:import\s*\(|import\s+|from\s+)['"][^'"]*patterns\/(?:TopicPattern|patterns\.css|topic-map|topic-index|families|backdrop-plan)['"]/;
   const offenders = sourceFiles(srcRoot).filter((file) => !relative(srcRoot, file).startsWith('looks/patterns') && importing.test(readFileSync(file, 'utf8')));
   assert.deepEqual(offenders.map((file) => relative(repoRoot, file)), [], 'only the slot, inside the folder, reaches for them');
 
   const slot = readFileSync(resolve(srcRoot, 'looks/patterns/TopicPatternSlot.tsx'), 'utf8');
-  assert.match(slot, /lazy\(\(\) => import\("\.\/TopicPattern"\)/, 'the slot loads the layer dynamically');
+  assert.match(slot, /lazy\(loadLayer\)/, 'the slot loads the layer lazily');
+  assert.match(slot, /const loadLayer = [^\n]*import\("\.\/TopicPattern"\)/, 'through a dynamic import of the layer');
   assert.match(slot, /\.catch\(/, 'and a layer that cannot be fetched becomes a layer that draws nothing');
   assert.match(slot, /class LayerBoundary/, 'behind a boundary, so a layer that cannot load never takes a question down');
   assert.doesNotMatch(slot, /^import (?!type\b).*\.\/TopicPattern['"]/m, 'and never statically (a type-only import is erased and is fine)');
@@ -167,12 +186,12 @@ test('the pattern loads only when a question needs it: nothing outside the patte
     assert.doesNotMatch(readFileSync(resolve(repoRoot, entry), 'utf8'), /patterns\.css|patterns\/TopicPattern/, `${entry} does not pull the pattern in`);
   }
   // A tile is requested by the layer for the family on screen and by nothing else.
-  assert.match(layer, /pattern-art\/\$\{family\}\.webp/, 'one place builds a tile path');
+  assert.equal(layer.match(/pattern-art\/\$\{[^}]+\}\.webp/g)?.length, 1, 'one place builds a tile path, from the tiles families.ts lists');
 
   // The three files of the folder that load with the page (the slot, the phone's stem store and the setting) must not reach the lazy
   // ones, or the layer, its styles and the index of questions ride along with them. A type-only import is erased and is fine.
-  const staticLazy = /^\s*import\s+(?!type\b)[^;\n]*from\s+['"]\.\/(?:TopicPattern|topic-map|topic-index|families)['"]|^\s*import\s+['"]\.\/patterns\.css['"]/m;
-  for (const name of ['TopicPatternSlot.tsx', 'phone-topic.ts', 'pattern-setting.ts']) {
+  const staticLazy = /^\s*import\s+(?!type\b)[^;\n]*from\s+['"]\.\/(?:TopicPattern|topic-map|topic-index|families|backdrop-plan)['"]|^\s*import\s+['"]\.\/patterns\.css['"]/m;
+  for (const name of ['TopicPatternSlot.tsx', 'phone-topic.ts', 'pattern-setting.ts', 'warm-tiles.ts']) {
     assert.doesNotMatch(readFileSync(resolve(srcRoot, 'looks/patterns', name), 'utf8'), staticLazy, `${name} loads with the page and never imports the lazy files statically`);
   }
 });

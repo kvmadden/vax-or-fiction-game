@@ -15,6 +15,11 @@ const KIND_WEIGHT: Record<QuestionKind, number> = {
   estimate: 150,
   'myth-among-three': 150,
   'which-patient': 200,
+  sort: 200,
+  match: 200,
+  spot: 200,
+  due: 200,
+  craft: 150,
   order: 250,
 };
 

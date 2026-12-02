@@ -3,6 +3,8 @@ import type { RuntimeMeta } from '../data/bank/types';
 import { isHeldBundledQuestion } from '../data/decks';
 import { bankMetaFor } from '../data/bank';
 import { SOLO_DECKS, SOLO_HOLDS, type SoloTopic } from '../data/decks/topics';
+import { SOLO_CONVERSIONS_BY_SOURCE, convertedQuestion } from '../data/decks/topics/conversions';
+import { additionsFor } from '../data/decks/topics/additions';
 import { isQuestionSlide } from '../engine/kinds';
 import { getQuestionInstanceId, runForQuestions, useGameStore } from '../store/game-store';
 import { projectAttendeeState, projectGameState } from '../network/game-projection';
@@ -15,6 +17,8 @@ type GameState = ReturnType<typeof useGameStore.getState>;
 /** The one local player, and the room id the projection echoes back. Neither ever leaves the page. */
 export const SOLO_DEVICE_ID = 'solo-player';
 export const SOLO_ROOM_ID = 'solo';
+/** The deck id solo stamps on new solo content (additions.ts), which lives in no hosted deck. */
+export const ADDITIONS_DECK_ID = 'solo-new';
 
 /**
  * Solo never saves over, or resumes, a hosted run in this browser. From here on the store keeps its game in memory,
@@ -59,7 +63,8 @@ export async function loadSoloPool(topic: SoloTopic): Promise<SoloPool> {
   })));
   const questions: Question[] = [];
   const meta = new Map<string, RuntimeMeta | null>();
-  const sequence: string[] = [];
+  const playable: string[] = [];
+  const poolId = (key: string) => key.replace(':', '-');
   for (const [deckId, questionId] of topic.picks) {
     const deck = decks.get(deckId)!;
     const question = deck.questions.find((entry) => entry.id === questionId);
@@ -73,8 +78,41 @@ export async function loadSoloPool(topic: SoloTopic): Promise<SoloPool> {
       citations: question.citations ?? (question.sourceIds ?? []).flatMap((source) => sources.get(source) ? [sources.get(source)!] : []),
     } as Question);
     meta.set(id, bankMetaFor(deckId, questionId));
-    if (!isSoloHeld(deck, question)) sequence.push(id);
+    if (!isSoloHeld(deck, question)) playable.push(id);
   }
+  // Format conversions (conversions.ts): a converted item plays in its new format under its own id, and the items a
+  // pick-the-myth absorbs, plus every twin of their concepts, leave the round so no fact plays twice.
+  const byId = new Map(questions.map((question) => [question.id, question]));
+  const absorbed = new Set<string>();
+  const converted = new Set<string>();
+  for (const [deckId, questionId] of topic.picks) {
+    const conversion = SOLO_CONVERSIONS_BY_SOURCE.get(`${deckId}:${questionId}`);
+    if (!conversion || conversion.topic !== topic.id) continue;
+    const id = `${deckId}-${questionId}`;
+    const drawnOn = [...(conversion.absorbs ?? []), ...(conversion.alsoFrom ?? [])].map((key) => {
+      const other = byId.get(poolId(key));
+      if (!other) throw new Error(`${conversion.derivedFrom} draws on ${key}, which ${topic.id} does not list`);
+      return other;
+    });
+    const question = convertedQuestion(byId.get(id)!, conversion, drawnOn);
+    questions[questions.findIndex((entry) => entry.id === id)] = question;
+    const base = meta.get(id);
+    if (base) meta.set(id, { ...base, kind: conversion.fields.kind });
+    converted.add(id);
+    for (const key of conversion.absorbs ?? []) absorbed.add(poolId(key));
+  }
+  const absorbedConcepts = new Set([...absorbed].map((id) => meta.get(id)?.conceptId ?? id));
+  // New solo content (additions.ts, drafts pending pharmacist review): each item plays as its own concept, with no
+  // bank record yet, under an id no deck question can take.
+  const added: string[] = [];
+  for (const { question } of additionsFor(topic.id)) {
+    const id = `${ADDITIONS_DECK_ID}-${question.id}`;
+    questions.push({ ...question, id, deckId: ADDITIONS_DECK_ID } as Question);
+    meta.set(id, null);
+    added.push(id);
+  }
+  const sequence = [...playable.filter((id) => converted.has(id)
+    || (!absorbed.has(id) && !absorbedConcepts.has(meta.get(id)?.conceptId ?? id))), ...added];
   return { id: topic.id, questions, meta, sequence, rotation: buildTopicRotation(sequence, meta) };
 }
 

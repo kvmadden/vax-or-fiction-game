@@ -15,16 +15,22 @@ export const Credits: React.FC = React.memo(() => {
         Every claim the game asks you to call true or false cites at least one of the public
         sources below, pulled straight from the game's own question data.
       </p>
-      <ul className="site-page-citation-list">
-        {citations.map((citation) => (
-          <li key={citation.id}>
-            {citation.url ? <a href={citation.url}>{citation.shortDisplayLine}</a> : citation.shortDisplayLine}
-            {(citation.accessedDate || citation.lastVerified) && (
-              <span className="site-page-citation-date"> (accessed {citation.accessedDate ?? citation.lastVerified})</span>
-            )}
-          </li>
-        ))}
-      </ul>
+      <details className="site-page-citations">
+        <summary className="site-page-citations-summary">
+          <span className="site-page-citations-summary-closed">Show all {citations.length} sources</span>
+          <span className="site-page-citations-summary-open">Hide sources</span>
+        </summary>
+        <ul className="site-page-citation-list">
+          {citations.map((citation) => (
+            <li key={citation.id}>
+              {citation.url ? <a href={citation.url}>{citation.shortDisplayLine}</a> : citation.shortDisplayLine}
+              {(citation.accessedDate || citation.lastVerified) && (
+                <span className="site-page-citation-date"> (accessed {citation.accessedDate ?? citation.lastVerified})</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </details>
 
       <h2>Music</h2>
       <p>The game's background music is generated with ElevenLabs, under its subscription license.</p>

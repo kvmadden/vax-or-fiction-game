@@ -1,7 +1,7 @@
 /* Topic patterns (VOF-94).
    The layer sits behind every word: on the stage it is the second layer of the stage atmosphere, over the look's
    set or picture and under the scrims, the lights and the cones. On the phone it sits in the backdrop, over the
-   backdrop's own scrim and under every screen. It is one engraved tile, used as a mask, drawn in one ink at one
+   backdrop's own scrim and under every screen. It is one engraved tile at a time, used as a mask, drawn in one ink at one
    strength for the whole layer, so overlapping lines never stack darker, and a calm hold eases it through the middle
    of the canvas, where the stem and the answers sit, so it reads as texture first and topic second. Every color is
    a token. Nothing here runs an endless animation. This file loads with the layer, never with the page. */
@@ -25,6 +25,9 @@
   pointer-events: none;
   /* The layer is its own size container, so the tile sizes itself to the stage or the phone it sits on. */
   container-type: size;
+  /* Perf pass (2026-11-12): its own compositor layer, so the 900ms arrival fade is composited on a phone instead of
+     re-painting three masks a frame. The masks already make it a stacking context, so nothing moves. */
+  will-change: opacity;
   -webkit-mask-image: radial-gradient(ellipse 72% 66% at 50% 50%, color-mix(in srgb, var(--color-void) calc(var(--pattern-calm) * 100%), transparent) 0%, color-mix(in srgb, var(--color-void) calc(var(--pattern-calm) * 100%), transparent) 42%, var(--color-void) 100%);
   mask-image: radial-gradient(ellipse 72% 66% at 50% 50%, color-mix(in srgb, var(--color-void) calc(var(--pattern-calm) * 100%), transparent) 0%, color-mix(in srgb, var(--color-void) calc(var(--pattern-calm) * 100%), transparent) 42%, var(--color-void) 100%);
 }
@@ -39,7 +42,9 @@
 
 /* The engraved tile is a mask: its ink takes the layer's colour, so the tile itself carries no colour. */
 .topic-pattern__tile {
-  --pattern-size: calc(var(--pattern-tile-size) * var(--pattern-scale, 1));
+  /* The placement (backdrop-plan.ts) sets the zoom, the offset as a share of one tile, the turn and the mirror. Its first
+     placement, and every surface outside a solo round, is the layer as it has always been: no offset, a -4 degree turn. */
+  --pattern-size: calc(var(--pattern-tile-size) * var(--pattern-scale, 1) * var(--pattern-zoom, 1));
   position: absolute;
   inset: -24%;
   /* The ink is a colour, never currentColor. The contrast meter forces every element's text colour to white, black and
@@ -51,7 +56,9 @@
   mask-repeat: repeat;
   -webkit-mask-size: var(--pattern-size) var(--pattern-size);
   mask-size: var(--pattern-size) var(--pattern-size);
-  transform: rotate(-4deg);
+  -webkit-mask-position: calc(var(--pattern-size) * var(--pattern-dx, 0)) calc(var(--pattern-size) * var(--pattern-dy, 0));
+  mask-position: calc(var(--pattern-size) * var(--pattern-dx, 0)) calc(var(--pattern-size) * var(--pattern-dy, 0));
+  transform: rotate(var(--pattern-rotate, -4deg)) scaleX(var(--pattern-mirror, 1));
   opacity: var(--pattern-alpha);
 }
 
@@ -93,6 +100,38 @@
 
 :root[data-look="casefile"] .phone-backdrop > .topic-pattern {
   --pattern-alpha: 0.07;
+}
+
+/* ---- Scroll parallax (motion pass, 2026-11-12) ---------------------------------------------------------------
+   On a phone short enough that a solo screen scrolls, the doodle art rises at most 48px across the whole scroll, far
+   slower than the words, so it sits behind them instead of being painted on them. The tile already overhangs the layer by 24 percent, so no edge shows.
+   It uses the separate translate property, so the tile's own rotate is untouched. Where scroll-driven animations are
+   missing, the art simply holds still. */
+@supports (animation-timeline: scroll()) {
+  .solo-shell {
+    timeline-scope: --vof-scroll;
+  }
+
+  .solo-shell .phone-scroll-body {
+    scroll-timeline: --vof-scroll block;
+  }
+
+  .solo-shell .phone-backdrop .topic-pattern__tile {
+    animation: vt-art-parallax linear both;
+    animation-timeline: --vof-scroll;
+  }
+
+  @keyframes vt-art-parallax {
+    from { translate: 0 0; }
+    to { translate: 0 -48px; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .solo-shell .phone-backdrop .topic-pattern__tile {
+    animation: none;
+    translate: none;
+  }
 }
 
 /* With reduced motion the layer arrives and leaves with no fade (TopicPattern.tsx plays none), so a layer that is leaving is simply gone. */

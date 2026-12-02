@@ -1,0 +1,112 @@
+// Writes the pharmacist review sheet for solo's format conversions (src/data/decks/topics/conversions.ts) from the
+// conversions themselves and their unchanged source items, so the sheet can never drift from what solo plays.
+// tests/unit/solo-format-conversions.test.ts fails when the committed sheet is stale.
+// Run: node --import tsx scripts/format-conversions-sheet.ts
+import { writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { SOLO_DECKS, SOLO_TOPICS } from '../src/data/decks/topics/index.ts';
+import { SOLO_CONVERSIONS } from '../src/data/decks/topics/conversions.ts';
+import { KIND_LABELS, estimateTruthLabel, kindOptions, rightToken } from '../src/engine/kinds.ts';
+import type { Citation, Deck, Question } from '../src/data/types.ts';
+
+export const SHEET_PATH = 'docs/review/format-conversions-20261112.md';
+
+async function sourceOf(key: string, decks: Map<string, Deck>): Promise<{ question: Question; citations: Citation[] }> {
+  const [deckId, questionId] = key.split(':') as [string, string];
+  let deck = decks.get(deckId);
+  if (!deck) {
+    deck = await SOLO_DECKS[deckId]!();
+    decks.set(deckId, deck);
+  }
+  const question = deck.questions.find((entry) => entry.id === questionId);
+  if (!question) throw new Error(`${key} is not in its deck`);
+  const byId = new Map((deck.citations ?? []).map((citation) => [citation.id, citation]));
+  const citations = question.citations ?? (question.sourceIds ?? []).flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []));
+  return { question, citations };
+}
+
+const cite = (citations: readonly Citation[]) => citations.map((citation) => `${citation.shortDisplayLine ?? citation.id}${citation.url ? ` (${citation.url})` : ''}`).join(' · ');
+const tf = (question: Question) => (question.answer === false ? 'False' : 'True');
+const letter = (index: number) => String.fromCharCode(65 + index);
+
+function newQuestionLines(converted: Question): string[] {
+  const label = converted.format === 'swipe' ? 'Swipe it, right for fact' : converted.format === 'slide' ? 'Slide it, an estimate on a slider' : KIND_LABELS[converted.kind!];
+  const lines = [`- **Now** (${label}): ${converted.statement}`];
+  if (converted.scenario) lines.push(`  - Scenario: ${converted.scenario}`);
+  if (converted.kind === 'myth-among-three') {
+    converted.statements!.forEach((text, index) => lines.push(`  - ${letter(index)}. ${text}`));
+    lines.push(`- **Answer:** the myth is ${letter(converted.mythIndex!)}`);
+  } else if (converted.kind === 'which-patient') {
+    converted.choices!.forEach((text, index) => lines.push(`  - ${letter(index)}. ${text}`));
+    lines.push(`- **Answer:** ${letter(converted.bestIndex!)}`);
+  } else if (converted.kind === 'estimate') {
+    lines.push(`  - Choices: ${(kindOptions(converted) ?? []).map((option) => option.label).join(' · ')}`);
+    const right = (kindOptions(converted) ?? []).find((option) => option.token === rightToken(converted));
+    lines.push(`- **Answer:** ${estimateTruthLabel(converted)} (scores on “${right?.label}”)`);
+  } else if (converted.kind === 'binary') {
+    lines.push(`- **Answer:** ${converted.answer ? 'True' : 'False'}`);
+  } else if (converted.kind === 'sort') {
+    converted.sort!.items.forEach((item, index) => lines.push(`  - ${index + 1}. ${item.text} → ${converted.sort!.buckets[item.bucket]}`));
+    lines.push(`- **Answer:** each item in the bucket shown`);
+  } else if (converted.kind === 'match') {
+    converted.pairs!.forEach((pair) => lines.push(`  - ${pair.left} ↔ ${pair.right}`));
+    lines.push(`- **Answer:** the pairs as shown`);
+  } else if (converted.kind === 'order') {
+    lines.push(`- **Answer:** ${converted.steps!.map((step, index) => `${index + 1}. ${step}`).join(' ')}`);
+  }
+  return lines;
+}
+
+export async function buildConversionSheet(): Promise<string> {
+  const decks = new Map<string, Deck>();
+  const out: string[] = [
+    '# Solo format conversions for pharmacist review (2026-11-12)',
+    '',
+    'Solo now plays these items in other formats so a round feels varied and no format is more than a third of a round. Each one should state the same fact as its source, keep the same correct answer and keep the source’s explanation and citation, which are unchanged. Hosted decks still play the originals.',
+    '',
+    'Interactive formats: a swipe plays the original statement word for word as a card swiped right for fact or left for fiction. A slide plays an estimate on a slider that snaps to values inside the same answer bins. A sort restates its source and each item under “Also states” as short chips, in that order, to drop into two buckets. A match pairs short phrases its sources state.',
+    '',
+    'For each one, check that **Now** says what **Was** said and that its answer matches. A pick-the-myth item also carries true statements from the items it lists under “Also states”, and those items leave the solo round so no fact plays twice. Estimate choices are answer bins only.',
+    '',
+    `Generated by \`node --import tsx scripts/format-conversions-sheet.ts\` from \`src/data/decks/topics/conversions.ts\`. ${SOLO_CONVERSIONS.length} conversions.`,
+    '',
+  ];
+  let number = 0;
+  for (const topic of SOLO_TOPICS) {
+    const conversions = SOLO_CONVERSIONS.filter((entry) => entry.topic === topic.id);
+    if (conversions.length === 0) continue;
+    out.push(`## ${topic.label}`, '');
+    for (const conversion of conversions) {
+      number += 1;
+      const { question: source, citations } = await sourceOf(conversion.derivedFrom, decks);
+      const converted = { ...source, ...conversion.fields } as Question;
+      if (conversion.fields.kind !== 'which-patient') delete converted.scenario;
+      const format = (conversion.fields as Question).format;
+      out.push(`### ${number}. ${conversion.derivedFrom} → ${format === 'swipe' ? 'Swipe it' : format === 'slide' ? 'Slide it' : KIND_LABELS[conversion.fields.kind]}`, '');
+      if (source.kind === 'which-patient') {
+        out.push(`- **Was** (which reply is better): ${source.statement}`);
+        out.push(`  - Scenario: ${source.scenario}`);
+        source.choices!.forEach((text, index) => out.push(`  - ${letter(index)}. ${text}`));
+        out.push(`- **Answer:** ${letter(source.bestIndex!)}`);
+      } else {
+        out.push(`- **Was** (true or false): ${source.statement}`);
+        out.push(`- **Answer:** ${tf(source)}`);
+      }
+      out.push(`- **Explanation (kept):** ${source.reveal}`);
+      out.push(`- **Citation (kept):** ${cite(citations)}`);
+      for (const key of [...(conversion.absorbs ?? []), ...(conversion.alsoFrom ?? [])]) {
+        const { question: other, citations: otherCitations } = await sourceOf(key, decks);
+        const role = conversion.absorbs?.includes(key) ? 'Also states' : 'Also draws on';
+        const verdict = other.kind === 'which-patient' ? `Better reply: “${other.choices![other.bestIndex!]}”` : `**${tf(other)}.**`;
+        out.push(`- **${role}** ${key}: ${other.statement} ${verdict} ${other.reveal} (${cite(otherCitations)})`);
+      }
+      out.push(...newQuestionLines(converted), '');
+    }
+  }
+  return `${out.join('\n').trimEnd()}\n`;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  writeFileSync(SHEET_PATH, await buildConversionSheet());
+  console.log(`wrote ${SHEET_PATH}`);
+}

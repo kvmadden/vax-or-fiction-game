@@ -10,8 +10,8 @@ test('each kind row matches KIND_BASE_POINTS and what score() pays a first right
   const byLabel = new Map(KIND_POINTS.map((row) => [row.label, row.points]));
   const kindsFor: Record<string, readonly (keyof typeof KIND_BASE_POINTS)[]> = {
     'True or false': ['binary'],
-    'Estimate or myth': ['estimate', 'myth-among-three'],
-    'Which patient': ['which-patient'],
+    'Estimate, myth or best reply': ['estimate', 'myth-among-three', 'craft'],
+    'Which patient, sort, match, spot or who’s due': ['which-patient', 'sort', 'match', 'spot', 'due'],
     'Put in order': ['order'],
   };
   assert.deepEqual([...byLabel.keys()].sort(), Object.keys(kindsFor).sort(), 'one row per label, and no other rows');

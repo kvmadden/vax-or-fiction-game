@@ -1,0 +1,7 @@
+/* Stickers and effects at rest while the page is hidden (src/ui/pause-when-hidden.ts, 2026-11-12). Paused, not stopped, so
+   every loop resumes where it was and no arrival replays. */
+:root[data-page-hidden] *,
+:root[data-page-hidden] *::before,
+:root[data-page-hidden] *::after {
+  animation-play-state: paused !important;
+}

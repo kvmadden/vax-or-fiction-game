@@ -19,6 +19,7 @@ import { score } from '../../src/engine/scoring.ts';
 // The Easter eggs (2026-09-28): the answer key for playing a round all right, and the band-aid's own timings, read
 // from the app's own modules so a change to either shows up here as a mismatch.
 import { answerKey, playKeyedRound } from './solo-answer-key.mjs';
+import { answerFormat, currentFormat, SOLO_FORMATS } from './solo-format-answer.mjs';
 import { SETTLE_MS, TAP_GAP_MS } from '../../src/eggs/band-aid/five-tap.ts';
 // A whole-topic round's real length (VOF-68), read the same way the dealer itself computes it, so the browser
 // round's own header count can be checked against it rather than just against an arbitrary ceiling.
@@ -57,7 +58,12 @@ async function startVite() {
   try {
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error(`Vite did not start: ${output}`)), 20_000);
-      const inspect = (chunk) => { output += chunk.toString(); if (output.includes(`127.0.0.1:${port}`)) { clearTimeout(timer); resolve(); } };
+      const inspect = (chunk) => {
+        output += chunk.toString();
+        // Vite may style the port with ANSI escape codes on CI; detect the real listening URL.
+        const plainOutput = output.replace(/\u001b\[[0-9;]*m/g, '');
+        if (plainOutput.includes(`127.0.0.1:${port}`)) { clearTimeout(timer); resolve(); }
+      };
       child.stdout.on('data', inspect); child.stderr.on('data', inspect);
       child.once('exit', (code) => { clearTimeout(timer); reject(new Error(`Vite exited ${code}: ${output}`)); });
     });
@@ -222,14 +228,36 @@ async function playRound(page, where, seen, shot, { doubleTap = false } = {}) {
         assert.ok(mark.beside && mark.under, `${where}: the mark reads VAX or above FICTION, saw ${JSON.stringify(mark)}`);
         assert.ok(mark.width <= 120, `${where}: the mark stays narrow, saw ${mark.width}px`);
       }
-      // A short or medium question balances its lines, and a long one wraps pretty, on every phone.
-      const stemWrap = await page.locator('.phone-vote-stem').first().evaluate((node) => ({ length: node.dataset.length, wrap: getComputedStyle(node).textWrapStyle || getComputedStyle(node).textWrap }));
-      assert.equal(stemWrap.wrap, stemWrap.length === 'long' ? 'pretty' : 'balance', `${where}: a ${stemWrap.length} question stem keeps its wrap`);
+      // Swipe places the visible statement on its card; the original heading remains available to screen readers.
+      // At tall desktop widths the solo stage intentionally uses pretty wrapping for every stem length.
+      const format = await currentFormat(page);
+      if (format === 'swipe') {
+        const stem = vote.locator('[data-role="question-stem"]');
+        assert.ok((await stem.getAttribute('class'))?.includes('sr-only'), `${where}: swipe keeps its original question accessible`);
+        const cardText = vote.locator('[data-role="swipe-card"] .fmt-swipe__text');
+        assert.ok((await cardText.innerText()).trim().length > 0 && await cardText.isVisible(),
+          `${where}: swipe displays its question on the card`);
+      } else {
+        const stemWrap = await vote.locator('.phone-vote-stem').evaluate((node) => ({
+          length: node.dataset.length,
+          wrap: getComputedStyle(node).textWrapStyle || getComputedStyle(node).textWrap,
+          desktopStage: matchMedia('(min-width: 1200px) and (min-height: 800px)').matches,
+        }));
+        const expectedWrap = stemWrap.desktopStage || stemWrap.length === 'long' ? 'pretty' : 'balance';
+        assert.equal(stemWrap.wrap, expectedWrap,
+          `${where}: a ${stemWrap.length} question stem keeps its ${stemWrap.desktopStage ? 'tall desktop' : 'normal'} wrap`);
+      }
       // A short screen (under 700px tall, PhoneVote's own rule) puts the question on its own page first and pages an order
       // two steps at a time. The vote screen settles into that after its first paint, so wait for the button itself.
       if (await page.evaluate(() => innerHeight < 700)) await page.locator('[data-action="show-answer-options"]').click();
       await checkLayout(page, `${where} q${kinds.length} ${kind} before answering`);
-      if (kind === 'order') {
+      if (format && SOLO_FORMATS.includes(format)) {
+        // The topic rotation now contains gesture formats (sort, swipe, slide, etc.). Use the
+        // shared browser answer helper rather than treating each one as a plain choice button.
+        // Only the final submit counts as the decisive answer; setup taps are part of the format.
+        await answerFormat(page, format, { tap: soloTap, where: at });
+        taps += 1;
+      } else if (kind === 'order') {
         for (let turn = 0; turn < 6; turn += 1) {
           const submit = page.locator('[data-action="submit-order"]').filter({ visible: true });
           // The answer tap shares solo's one 300ms debounce with the footer's own button (VOF-W7 review),
@@ -296,14 +324,29 @@ async function playRound(page, where, seen, shot, { doubleTap = false } = {}) {
       assert.equal(await page.locator('[data-role="phone-reveal"]').evaluate((node) => getComputedStyle(node).justifyContent), 'flex-start', `${where}: the reveal sits at the top, not the middle`);
       if (stemShown) {
         const [stem, banner] = await Promise.all([page.locator('[data-role="solo-reveal-stem"]').boundingBox(), page.locator('[data-role="outcome-banner"]').boundingBox()]);
-        // A phone stacks the question above its verdict. A wide screen keeps the question screen's two columns, so the question
-        // sits left of its verdict and starts level with it.
-        if (await page.evaluate(() => innerWidth >= 900)) {
-          assert.ok(stem.x + stem.width <= banner.x && stem.y < banner.y + banner.height, `${where}: the question sits beside its verdict, saw ${JSON.stringify({ stem, banner })}`);
-          const kicker = await page.locator('.phone-combined-screen > .phone-reveal-meta').boundingBox();
-          assert.ok(kicker && stem.y - (kicker.y + kicker.height) <= 24, `${where}: the question sits right under its kicker, saw ${JSON.stringify({ kicker, stem })}`);
+        if (!stem) {
+          // SoloFit may fold a long question into More as its last-resort fit step.
+          // It remains in the DOM but has no box; verify that More preserves it.
+          const essential = page.locator('[data-role="phone-reveal"][data-fit-essential]');
+          const more = page.locator('[data-action="solo-more"]').filter({ visible: true });
+          assert.ok(await essential.count() && await more.count(),
+            `${where}: question can disappear from the reveal only when SoloFit folds it into More`);
+          await more.click();
+          const preserved = page.locator('[data-role="solo-more-sheet"] .solo-more-sheet__question').first();
+          assert.ok((await preserved.locator('p').first().innerText()).trim().length > 0,
+            `${where}: the folded question remains readable in More`);
+          await page.locator('[data-action="solo-more-close"]').click();
         } else {
-          assert.ok(stem.y + stem.height <= banner.y, `${where}: the question sits above its verdict`);
+          assert.ok(banner, `${where}: the answer banner remains visible beside the question`);
+          // A phone stacks the question above its verdict. A wide screen keeps the question screen's two columns,
+          // so the question sits left of its verdict and starts level with it.
+          if (await page.evaluate(() => innerWidth >= 900)) {
+            assert.ok(stem.x + stem.width <= banner.x && stem.y < banner.y + banner.height, `${where}: the question sits beside its verdict, saw ${JSON.stringify({ stem, banner })}`);
+            const kicker = await page.locator('.phone-combined-screen > .phone-reveal-meta').boundingBox();
+            assert.ok(kicker && stem.y - (kicker.y + kicker.height) <= 24, `${where}: the question sits right under its kicker, saw ${JSON.stringify({ kicker, stem })}`);
+          } else {
+            assert.ok(stem.y + stem.height <= banner.y, `${where}: the question sits above its verdict`);
+          }
         }
       }
       if (kind === 'order') {
@@ -325,6 +368,30 @@ async function playRound(page, where, seen, shot, { doubleTap = false } = {}) {
       const takeaway = page.locator('[data-role="takeaway-card"]');
       await takeaway.waitFor();
       assert.ok((await takeaway.innerText()).trim().length > 0, `${where} q${kinds.length} ${kind}: the reveal screen carries the reason`);
+      // The source is part of the answer, not a reward for opening More or scrolling to the footer.
+      // The fit pass can move the first citation beside the takeaway on short screens. On roomier
+      // screens the ordinary citation list takes its place. Check the actual on-screen link.
+      const directSources = page.locator(
+        '[data-role="phone-reveal"][data-screen="combined"] .solo-fit-source a:visible, ' +
+        '[data-role="phone-reveal"][data-screen="combined"] .solo-fit-more-group [data-role="reveal-citations"] a:visible'
+      );
+      assert.ok(await directSources.count() > 0, `${where} q${kinds.length} ${kind}: a cited source is visible without opening More`);
+      const directSource = await directSources.first().evaluate((anchor) => {
+        const rect = anchor.getBoundingClientRect();
+        const content = anchor.closest('[data-role="phone-content"]')?.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        return {
+          url: anchor.getAttribute('href'),
+          height: rect.height,
+          reachable: x >= 0 && x <= innerWidth && y >= 0 && y <= innerHeight &&
+            (!content || (y >= content.top && y <= content.bottom)) &&
+            document.elementFromPoint(x, y)?.closest('a') === anchor,
+        };
+      });
+      assert.ok(directSource.url?.startsWith('https://') || directSource.url?.startsWith('http://'), `${where}: the source has a direct web link`);
+      assert.ok(directSource.height >= 43.5 && directSource.reachable,
+        `${where} q${kinds.length} ${kind}: the source is in view and tappable, saw ${JSON.stringify(directSource)}`);
       const again = await readCount(page);
       assert.equal(again && `${again.number} of ${again.total}`, `${headerCount.number} of ${headerCount.total}`, `${where}: the count stays through the reveal`);
       if (first && shot) await shot(`reveal-${kind}`);
@@ -374,7 +441,7 @@ async function firstStem(page) {
 async function checkClosing(page, where, count, expected) {
   await page.locator('[data-role="phone-closing"]').waitFor();
   const headline = (await page.locator('[data-role="phone-closing-room-line"]').innerText()).trim();
-  const scoreLine = /^(\d+) of (\d+) right$/.exec(headline);
+  const scoreLine = /^(\d+) of (\d+) right$/.exec(headline.replace(/\s+/g, ' '));
   assert.ok(scoreLine, `${where}: the close leads with the score, saw "${headline}"`);
   assert.equal(Number(scoreLine[2]), count, `${where}: out of the ${count} played`);
   const right = Number(scoreLine[1]);
@@ -450,6 +517,29 @@ test('solo play runs real rounds at every canonical size with no room, 44px cont
       await page.waitForURL(`${origin}/play`);
       await page.locator('[data-role="solo-topics"]').waitFor();
       assert.equal(await page.locator('[data-topic]').count(), 10, `${size.name}: ten topics`);
+      const scrollCue = page.locator('.solo-topics__scroll-cue');
+      assert.equal(await scrollCue.count(), 1, `${size.name}: one topic scroll cue`);
+      assert.match(await scrollCue.textContent(), /More topics ↓/, `${size.name}: the cue points to the remaining topics`);
+      assert.equal(await scrollCue.isVisible(), size.viewport.width < 768, `${size.name}: only compact pickers show the scroll cue`);
+      if (size.viewport.width < 768) {
+        const gap = await page.locator('.solo-topics__group-heading').first().evaluate((row) => {
+          const label = row.querySelector('.solo-topics__group-label').getBoundingClientRect();
+          const cue = row.querySelector('.solo-topics__scroll-cue').getBoundingClientRect();
+          return cue.left - label.right;
+        });
+        assert.ok(gap >= 16, `${size.name}: the scroll cue must not crowd the Vaccines label (gap ${gap}px)`);
+        // This is a scrolling picker: the second group and Home must be reachable,
+        // including when they begin below the initial phone viewport.
+        for (const selector of ['[data-topic="at-the-counter"]', '.solo-topics__back']) {
+          const target = page.locator(selector);
+          await target.scrollIntoViewIfNeeded();
+          const bounds = await target.boundingBox();
+          assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height <= size.viewport.height + 1,
+            `${size.name}: ${selector} must scroll fully into the phone viewport`);
+        }
+        // Restore the first-screen capture after checking below-the-fold access.
+        await page.locator('.solo-topics__title').scrollIntoViewIfNeeded();
+      }
       await checkLayout(page, `${size.name} topics`);
       await shot('topics');
 
@@ -487,12 +577,17 @@ test('solo play runs real rounds at every canonical size with no room, 44px cont
         await soloTap(page.locator(theme === 'flu' ? '[data-action="solo-leave"]' : '[data-action="solo-topics"]'));
         await page.locator('[data-role="solo-topics"]').waitFor();
       }
-      assert.deepEqual([...seen].sort(), KINDS, `${size.name}: the topics dealt every kind`);
+      // The expanded solo rotation can deal additional interactive kinds; it must still cover
+      // every original kind without rejecting newly added formats as unexpected.
+      assert.deepEqual(KINDS.filter((kind) => !seen.has(kind)), [], `${size.name}: the topics dealt every original kind`);
 
-      // Then a round of What to say: the offers as which-reply questions, with the show's conversation questions.
+      // What to say now mixes reply choices with fact checks and interactive conversation
+      // practice. Require the original reply kind plus both new practice formats, rather
+      // than wrongly rejecting every format beyond reply and order.
       await page.locator('[data-topic="what-to-say"]').click();
       const offers = await playRound(page, `${size.name} what to say`, new Set(['binary', 'estimate', 'myth-among-three', 'order']), shot);
-      assert.ok(offers.kinds.every((kind) => kind === 'which-patient' || kind === 'order'), `${size.name}: What to say is reply and conversation questions`);
+      assert.ok(offers.kinds.includes('which-patient') && offers.kinds.includes('spot') && offers.kinds.includes('craft'),
+        `${size.name}: What to say includes reply choices and interactive conversation practice`);
       await checkClosing(page, `${size.name} what to say`, offers.kinds.length, { score: offers.score, bestStreak: offers.bestStreak });
 
       // Flu's second play (9.5): a new take, opening on a different first question than its first play did.
@@ -586,13 +681,16 @@ test('each pace variant plays a real round at 390x844 with no layout break', asy
       await page.locator('[data-role="solo-topics"]').waitFor();
       await checkLayout(page, `${pace} topics`);
       // Tetanus and whooping cough: a long enough topic label, beside the pace readout, to exercise the
-      // header's own truncation rather than the shortest topic on the list.
+      // header's own fit rather than the shortest topic on the list.
       await page.locator('[data-topic="tetanus"]').click();
       await page.locator('[data-role="phone-vote-container"]').waitFor();
       // The pace readout and the topic label are not controls, so checkLayout's own overlap check (buttons,
       // links, inputs) never sees them sit on top of each other -- check it directly here.
       const [pillBox, topicBox] = await Promise.all([page.locator('.solo-pace-hud').boundingBox(), page.locator('.solo-header__topic').boundingBox()]);
-      assert.ok(pillBox.x + pillBox.width <= topicBox.x, `${pace}: the pace readout and the topic label do not overlap, saw ${JSON.stringify({ pillBox, topicBox })}`);
+      // The topic has a row of its own under the readout, so they clear each other side by side or stacked. A Climb readout
+      // with no checkpoint or climax to name is not drawn on a phone, so there is nothing to overlap.
+      if (pillBox) assert.ok(pillBox.x + pillBox.width <= topicBox.x || pillBox.y + pillBox.height <= topicBox.y, `${pace}: the pace readout and the topic label do not overlap, saw ${JSON.stringify({ pillBox, topicBox })}`);
+      assert.ok(await page.locator('.solo-header__topic').evaluate((node) => node.scrollWidth <= node.clientWidth + 1 && node.getClientRects().length > 0), `${pace}: the topic label reads in full`);
       await playRound(page, `${pace} round`, new Set(), null);
       await page.locator('[data-role="phone-closing"]').waitFor();
       await checkLayout(page, `${pace} closing`);
@@ -1181,6 +1279,55 @@ test('plain /play defaults to Run at desktop and both canonical phones', async (
         await context.close();
       }
     }
+  } finally {
+    await browser.close();
+    child?.kill('SIGTERM');
+  }
+});
+
+
+// A 503 while loading a topic can poison Chromium's import() cache for the life of
+// that page. A visible reload action must recover once the connection comes back.
+test('solo topic import failure offers an accessible reload and recovers after reconnect', { timeout: 90_000 }, async () => {
+  const { child, origin } = BASE_URL ? { child: null, origin: BASE_URL } : await startVite();
+  const browser = wrapBrowserAgainstViteAutoReload(await chromium.launch({ headless: true }));
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 664 },
+      isMobile: true,
+      hasTouch: true,
+      reducedMotion: 'reduce',
+    });
+    const page = await context.newPage();
+    let disconnected = true;
+    let blockedImports = 0;
+    await page.route('**/*', async (route) => {
+      const pathname = new URL(route.request().url()).pathname;
+      const isFluChunk = /\/(?:src\/data\/decks\/topics\/influenza\.(?:ts|tsx)|assets\/influenza-[^/]+\.js)$/.test(pathname);
+      if (disconnected && isFluChunk) {
+        blockedImports += 1;
+        await route.fulfill({ status: 503, contentType: 'text/javascript', body: '// temporarily offline' });
+      } else {
+        await route.continue();
+      }
+    });
+    await page.goto(`${origin}/play`, { waitUntil: 'load' });
+    await page.locator('[data-topic="flu"]').click();
+    const alert = page.getByRole('alert');
+    await alert.waitFor();
+    assert.match(await alert.innerText(), /didn't load/i, 'the failure is explained in the picker');
+    assert.ok(blockedImports > 0, 'a Flu chunk actually returned 503');
+    const retry = page.getByRole('button', { name: 'Try again' });
+    await retry.waitFor();
+    const bounds = await retry.boundingBox();
+    assert.ok(bounds && bounds.width >= 44 && bounds.height >= 44, 'reload control has a 44px touch target');
+
+    disconnected = false;
+    await Promise.all([page.waitForEvent('load'), retry.click()]);
+    await page.locator('[data-topic="flu"]').click();
+    await page.locator('[data-role="phone-vote-container"]').waitFor();
+    assert.equal(await page.getByRole('alert').count(), 0, 'after the reload, Flu starts with no stale error');
+    await context.close();
   } finally {
     await browser.close();
     child?.kill('SIGTERM');

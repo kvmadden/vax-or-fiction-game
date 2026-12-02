@@ -29,6 +29,7 @@ const { Disclaimer } = await import('../../src/screens/site/Disclaimer');
 const { Privacy } = await import('../../src/screens/site/Privacy');
 const { Terms } = await import('../../src/screens/site/Terms');
 const { Credits } = await import('../../src/screens/site/Credits');
+const { sourcedCitations } = await import('../../src/screens/site/credits-data');
 
 const EXPECTED_H1: Array<[string, React.FC, RegExp]> = [
   ['About', About, /What Vax or Fiction is/],
@@ -47,22 +48,34 @@ for (const [name, Component, heading] of EXPECTED_H1) {
   });
 }
 
-test('every legal/about/credits page carries the shared footer nav with all five site pages, back to the game, and the unnamed byline', () => {
+test('Credits starts with a source disclosure and keeps every cited item and link reachable', () => {
+  const html = renderToStaticMarkup(React.createElement(Credits));
+  const sources = sourcedCitations();
+  assert.ok(sources.length > 8, 'the bundled deck should carry enough sources to require disclosure');
+  assert.ok(html.includes('<details class="site-page-citations">'), 'the source list uses a native keyboard-accessible details disclosure, closed by default');
+  assert.ok(html.includes('<summary class="site-page-citations-summary">'), 'the disclosure has a visible summary');
+  assert.ok(html.includes(`Show all ${sources.length} sources`), 'the count follows the source data');
+  assert.ok(html.includes('Hide sources'), 'the open state has an accurate label');
+  assert.equal((html.match(/<li>/g) ?? []).length, sources.length, 'no source disappears from the disclosure');
+  assert.equal((html.match(/<li><a href=/g) ?? []).length, sources.filter((source) => Boolean(source.url)).length, 'all cited source links are still rendered');
+});
+
+test('every legal/about/credits page keeps its Home action, five site links and named byline', () => {
   for (const [name, Component] of EXPECTED_H1) {
     const html = renderToStaticMarkup(React.createElement(Component));
     for (const link of SITE_NAV_LINKS) {
       assert.ok(html.includes(`href="${link.href}"`), `${name} footer must link ${link.href}`);
     }
-    assert.ok(html.includes('href="/"'), `${name} must link back to the game`);
-    assert.ok(html.includes('made by a pharmacist'), `${name} footer must carry the unnamed byline (no name, no employer, no partner)`);
-    const emails = html.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi) ?? [];
-    assert.deepEqual(emails.filter((email) => !email.toLowerCase().endsWith('@vaxorfiction.com')), [], `${name} must carry no personal email address`);
+    assert.match(html, /<a class="site-page-cta" href="\/">[\s\S]*?Home\s*<\/a>/, `${name} must offer a Home action linking to /`);
+    assert.doesNotMatch(html, /Back to the game/, `${name} must follow the concise navigation wording`);
+    assert.ok(html.includes('Made by Kevin Madden, PharmD.'), `${name} footer must carry the named byline (VOF-103: Kevin's name, still no employer or partner)`);
+    assert.ok(!/CVS|kevinvmadden/i.test(html), `${name} must never name an employer or leak the admin email (VOF-103 now allows Kevin's name)`);
   }
 });
 
-test('About ends with only the unnamed byline, no other attribution (owner ruling)', () => {
+test('About ends with only the named byline, no other attribution (VOF-103)', () => {
   const html = renderToStaticMarkup(React.createElement(About));
-  assert.match(html, /<p>Vax or Fiction was made by a pharmacist\.<\/p>\s*<\/div>/s, 'About must end its body with exactly one sentence, no follow-on credit line');
+  assert.match(html, /<p>Vax or Fiction was made by Kevin Madden, a pharmacist \(PharmD\)\.<\/p>\s*<\/div>/s, 'About must end its body with exactly one sentence, no follow-on credit line');
 });
 
 test('Privacy states the placeholder contact and never implies the mailbox already works', () => {
@@ -175,4 +188,19 @@ test('the five site-page routes render inside the shared ErrorBoundary, like eve
   };
   visit(ast);
   assert.ok(covered.has('SitePageComponent'), 'SitePageComponent must render inside the shared ErrorBoundary');
+});
+
+// The tablet should use its width deliberately without leaving a 1-link footer row.
+// These guards test the intended CSS breakpoints, while the M1 check measures real pixels.
+test('tablet home has three balanced actions, one-row navigation and a shorter height budget', () => {
+  const entryCss = readFileSync(path.resolve(process.cwd(), 'src/styles/opening-stage.css'), 'utf8');
+  const footerCss = readFileSync(path.resolve(process.cwd(), 'src/styles/site-pages.css'), 'utf8');
+  assert.match(entryCss, /@media \(min-width: 720px\) and \(max-width: 899px\) \{[\s\S]*?\.entry-actions \{[\s\S]*?grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.match(entryCss, /@media \(min-width: 720px\) and \(max-width: 899px\) \{[\s\S]*?\.entry-actions \.entry-solo \{\s*grid-column: auto;/);
+  assert.match(entryCss, /@media \(min-width: 601px\) and \(max-height: 800px\) \{[\s\S]*?gap: clamp\(var\(--kit-space-16\), 2vh, var\(--kit-space-24\)\)/);
+  assert.match(footerCss, /@media \(min-width: 720px\) and \(max-width: 1199px\) \{[\s\S]*?\.entry-footer \{\s*flex-wrap: nowrap;/);
+  // Links are now kept intact at every viewport, not only inside the tablet breakpoint.
+  // The tablet-specific rule still prevents the row itself from wrapping.
+  assert.match(footerCss, /^\.entry-footer a \{[^}]*white-space:\s*nowrap;/m);
+  assert.match(footerCss, /^\.entry-footer a \{[^}]*flex-shrink:\s*0;/m);
 });

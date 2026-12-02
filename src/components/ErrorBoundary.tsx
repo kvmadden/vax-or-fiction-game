@@ -90,7 +90,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               Something went wrong.
             </h1>
             <p style={{ color: "var(--color-ink-dim)", marginBottom: "var(--kit-space-24)" }}>
-              {this.state.error?.message || "An unexpected error occurred in the application."}
+              This screen could not load. Reload the page to try again.
             </p>
             <button
               type="button"

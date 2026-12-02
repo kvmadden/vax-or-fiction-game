@@ -206,16 +206,16 @@
 .perfect-sticker__body {
   transform-box: fill-box;
   transform-origin: center;
-  transform: rotate(-7deg);
-  animation: sticker-slap 520ms var(--kit-ease) 180ms both;
+  transform: rotate(var(--sticker-tilt, -6deg));
+  animation: sticker-slap var(--motion-slap, 520ms) var(--kit-ease) 180ms both;
 }
 
 /* The sticker is pressed on: big and loose above the card, squashed flat, then settled at its tilt. */
 @keyframes sticker-slap {
-  0% { opacity: 0; transform: rotate(-18deg) scale(1.35); }
-  50% { opacity: 1; transform: rotate(-5deg) scale(0.94); }
-  75% { transform: rotate(-8deg) scale(1.03); }
-  100% { opacity: 1; transform: rotate(-7deg) scale(1); }
+  0% { opacity: 0; transform: rotate(calc(var(--sticker-tilt, -6deg) - 12deg)) scale(1.35); }
+  50% { opacity: 1; transform: rotate(calc(var(--sticker-tilt, -6deg) + 2deg)) scale(0.94); }
+  75% { transform: rotate(calc(var(--sticker-tilt, -6deg) - 1deg)) scale(1.03); }
+  100% { opacity: 1; transform: rotate(var(--sticker-tilt, -6deg)) scale(1); }
 }
 
 /* Less motion: the sticker is simply there, at rest. */

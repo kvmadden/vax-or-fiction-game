@@ -26,6 +26,12 @@ export const STEM_CAPS: Record<QuestionKind, StemStep> = {
   "myth-among-three": "M",
   order: "S",
   "which-patient": "S",
+  // Sort and match are solo-only kinds that never reach the stage; they take order's caps so the tables stay total.
+  sort: "S",
+  match: "S",
+  spot: "S",
+  due: "S",
+  craft: "S",
 };
 
 // Spec section 4.3: stem sizes in canvas px, by format and step. Exported for the same reason
@@ -92,6 +98,11 @@ const ANSWER_STEP_SIZES: Record<Exclude<QuestionKind, "binary">, Record<FormatId
   order: { widescreen: [36, 32], square: [30, 26], portrait: [22.5] },
   "myth-among-three": { widescreen: [36, 32], square: [30, 26], portrait: [22.5] },
   "which-patient": { widescreen: [36, 32], square: [30, 26], portrait: [22.5] },
+  sort: { widescreen: [36, 32], square: [30, 26], portrait: [22.5] },
+  match: { widescreen: [36, 32], square: [30, 26], portrait: [22.5] },
+  spot: { widescreen: [36, 32], square: [30, 26], portrait: [22.5] },
+  due: { widescreen: [36, 32], square: [30, 26], portrait: [22.5] },
+  craft: { widescreen: [36, 32], square: [30, 26], portrait: [22.5] },
 };
 
 // Exported (pass 4c-1b) for use-measured-stem-step.ts's layout fallback, which walks this same
@@ -185,6 +196,11 @@ export const GROW_SAFETY_MARGIN_BY_KIND: Record<QuestionKind, number> = {
   estimate: 80,
   "myth-among-three": 80,
   "which-patient": 80,
+  sort: 80,
+  match: 80,
+  spot: 80,
+  due: 80,
+  craft: 80,
 };
 export const GROW_SAFETY_MARGIN = GROW_SAFETY_MARGIN_BY_KIND["which-patient"];
 
@@ -223,6 +239,11 @@ const ROW_MIN: Record<QuestionKind, Record<FormatId, number>> = {
   "myth-among-three": { widescreen: 88, square: 88, portrait: 48 },
   order: { widescreen: 56, square: 56, portrait: 48 },
   "which-patient": { widescreen: 72, square: 72, portrait: 48 },
+  sort: { widescreen: 56, square: 56, portrait: 48 },
+  match: { widescreen: 56, square: 56, portrait: 48 },
+  spot: { widescreen: 56, square: 56, portrait: 48 },
+  due: { widescreen: 56, square: 56, portrait: 48 },
+  craft: { widescreen: 56, square: 56, portrait: 48 },
 };
 
 // Spec section 3.8: the card's own text-safe width, from the card-anatomy tokens (3.2/3.3).

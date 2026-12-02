@@ -2,6 +2,7 @@
 @import './styles/cursor-base.css';
 @import './styles/hud.css';
 @import './styles/phone.css';
+@import './styles/view-transitions.css';
 
 html, body, #root { margin: 0; min-height: 100%; }
 html, body { overflow: auto; }
@@ -20,7 +21,35 @@ html, body { overflow: auto; }
   border: 0 !important;
 }
 
-.route-error { max-width: 600px; margin: 64px auto; padding: 24px; }
+/* Today wears the 404 card (site-404.css), so the invalid link page is a card in every look. Other looks redraw it in
+   src/looks/page-looks.css. */
+.route-error {
+  box-sizing: border-box;
+  width: min(calc(100% - var(--kit-space-32)), 560px);
+  margin: var(--kit-space-48) auto;
+  padding: var(--kit-space-32) var(--kit-space-24);
+  border: 1px solid var(--color-film-border);
+  border-radius: var(--kit-radius-card);
+  background-color: var(--color-glass);
+  background-image: linear-gradient(var(--color-film), var(--color-film));
+  box-shadow: var(--kit-rim), var(--kit-drop);
+}
+/* The page behind the invalid link card is the app's navy to the bottom edge, not the lighter holding colour. */
+html:has(.route-error), html:has(.route-error) body { min-height: 100%; background-color: var(--color-stage-deep); }
+
+/* The invalid link page's one way on is a real button, not a browser-default link (2026-11-13). Its sheet in each look is
+   src/looks/page-looks.css. */
+.route-error a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--kit-touch);
+  padding: 0 var(--kit-space-24);
+  border-radius: var(--kit-radius-8);
+  background-image: linear-gradient(160deg, var(--color-gold-light), var(--color-gold) 45%, var(--color-gold-dark));
+  color: var(--color-on-gold);
+  font-weight: 600;
+  text-decoration: none;
+}
 .presenter-setup { min-height: 100dvh; }
 .screen-router-root {
   position: relative;

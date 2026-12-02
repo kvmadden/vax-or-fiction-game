@@ -4,13 +4,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PNG } from 'pngjs';
 import { declaration, pixels, presentationBundle } from './css-declarations';
+import { ROUTE_HEADS } from '../../src/seo/route-heads';
+import { renderHead } from '../../scripts/seo/head';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 
 test('document chrome uses Vax or Fiction? and navy/gold favicon', () => {
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(html, /<title>Vax or Fiction\?<\/title>/);
-  assert.match(html, /property="og:title" content="Vax or Fiction\?"/);
+  // The head is rendered from src/seo/route-heads.ts (SEO pass, 2026-11-12), so the title and og:title are read there.
+  const home = ROUTE_HEADS.find((route) => route.path === '/');
+  assert.match(home?.title ?? '', /^Vax or Fiction\? /);
+  assert.match(renderHead(home!, { indexable: false, themeColor: '#10192b' }), /property="og:title" content="Vax or Fiction\? /);
   // Both pages a visitor can land on carry the same two icons.
   for (const page of ['index.html', '404.html']) {
     const text = fs.readFileSync(path.join(root, page), 'utf8');

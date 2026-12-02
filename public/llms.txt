@@ -1,0 +1,36 @@
+# Vax or Fiction?
+
+> A party game about vaccine myths and facts. A host puts a claim about vaccines on a big screen, everyone calls it on their phone, and the room finds out together whether it held up, with the public evidence behind every answer. There is also a solo mode for one player. Tagline: "Talk it through. Let the evidence surprise you."
+
+Vax or Fiction? is an independent, educational project made by Kevin Madden, PharmD, a pharmacist. It is not medical advice, and it is not affiliated with, endorsed by, or speaking for the CDC, ACIP, the FDA, any vaccine manufacturer, or any employer.
+
+## Who it is for
+
+- Groups: a party, a team huddle, or an in-service, played on one big screen with everyone's phones.
+- One player: a solo round for someone who wants to test their own instincts.
+
+## How to play
+
+- Hosted game: the host opens a lobby on a big screen at https://vaxorfiction.com/, and the room joins at https://vaxorfiction.com/join with a four-character code. The game moves through a run of claims. Each player calls each claim, and fast guesses do not win: a confident, correct call does. Each round then shows the real evidence behind the answer.
+- Solo: open https://vaxorfiction.com/play, pick a topic, and play a round on your own. No account and no room code.
+- Topics include flu, RSV, shingles, pneumococcal, HPV, hepatitis B, and tetanus and whooping cough, plus practice topics such as "At the counter" and "What to say".
+- Most claims are true or false. Some rounds ask you to pick the myth among three claims, put things in order, make an estimate, or decide which patient a recommendation fits.
+- There is no account and no sign-up. A hosted room only needs a room code and a nickname.
+
+## How claims are sourced
+
+Every claim in the game is checked against public sources, including the CDC, ACIP, the FDA and the WHO, as of the dates shown on each evidence card. Guidance changes, so a claim that was accurate on its accessed date may no longer reflect current recommendations. The full list of sources, with accessed dates, is on the Credits page: https://vaxorfiction.com/credits
+
+## Disclaimer
+
+Vax or Fiction? is an educational game. Nothing shown on screen, spoken by the host, or printed on a phone is medical advice, and none of it is a substitute for an actual clinician. For real guidance on vaccines, medications, or your own health, talk to your pharmacist or healthcare provider. Full text: https://vaxorfiction.com/disclaimer
+
+## Key pages
+
+- [Home](https://vaxorfiction.com/): host a game, join one, or play on your own
+- [Play on your own](https://vaxorfiction.com/play): a solo round by topic
+- [About](https://vaxorfiction.com/about): what the game is and how a session runs
+- [Credits and sources](https://vaxorfiction.com/credits): every public source behind the claims, plus music, type and icon credits
+- [Disclaimer](https://vaxorfiction.com/disclaimer): educational only, not medical advice
+- [Privacy](https://vaxorfiction.com/privacy): what the game keeps while a room is open
+- [Terms](https://vaxorfiction.com/terms): terms of use
