@@ -105,10 +105,13 @@ independent rater levels (`rater-a`, `rater-b`) on the four-level scale. Both ra
 | --- | --- |
 | Exact agreement | 121 of 144 (84.0%) |
 | Within one level | 144 of 144 |
-| Linear-weighted Cohen's kappa | 0.81 |
+| Linear-weighted Cohen's kappa | 0.81 (SE 0.04) |
+| Quadratic-weighted Cohen's kappa | 0.88 (SE 0.03) |
 | Records needing an adjudicator (split, or both raters unsure) | 47 |
 
 Final levels are easy 67, medium 53, hard 19 and expert 5.
+
+`src/irtPsychometrics.mjs` provides a pure zero-dependency psychometrics module for ordinal rater agreement and future item-level play calibration: 2-Parameter Logistic Item Response Theory (`2PL IRT`) item response $P(X=1 \mid \theta, a, b) = (1 + e^{-a(\theta - b)})^{-1}$ and Fisher information $I(\theta) = a^2 P(1 - P)$, safeguarded Newton-Raphson Maximum A Posteriori (`MAP`) learner ability $\hat{\theta}$ estimation under a $\mathcal{N}(0, 1)$ prior (converging finite and unique on all-correct and all-wrong streaks), Maximum Fisher Information adaptive item selection under concept-coverage constraints, and linear or quadratic-weighted Cohen's $\kappa_w$ with Fleiss-Cohen-Everitt standard errors.
 
 ## Design decisions and tradeoffs
 
