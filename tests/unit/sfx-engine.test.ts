@@ -233,11 +233,33 @@ test('startSfx clamps the volume, refuses an effect that is not decoded, and dro
   assert.equal(activeSfxRoles().length, 3);
 });
 
-// Verified this session: when source.start() throws, startSfx returns false so the
-// caller falls back to an audio element, but the entry was already added to the
-// active set. activeSfxRoles still lists the role, and a later stopSfx treats it
-// as sounding.
-test.todo('a start that throws does not stay in the active set');
+test('a start that throws does not stay in the active set', async () => {
+  const { ctx, sources } = makeGraph();
+  stubFetch(() => ({ ok: true, bytes: new ArrayBuffer(8) }));
+  await preloadSfx(['ui-tap', 'reveal-a'], ctx as never);
+  const destination = {};
+
+  assert.equal(startSfx(ctx as never, destination as never, 'reveal-a', 1), true);
+  assert.deepEqual(activeSfxRoles(), ['reveal-a']);
+
+  const realCreate = ctx.createBufferSource;
+  ctx.createBufferSource = () => {
+    const source = realCreate();
+    source.start = () => {
+      throw new Error('start failed');
+    };
+    return source;
+  };
+
+  assert.equal(startSfx(ctx as never, destination as never, 'ui-tap', 1), false);
+  assert.deepEqual(activeSfxRoles(), ['reveal-a'], 'a thrown start is not left sounding beside the one that did start');
+  assert.equal(sources.at(-1)?.started, false);
+
+  stopSfx();
+  assert.deepEqual(activeSfxRoles(), []);
+  assert.deepEqual(sources[0]?.stopCalls, [ctx.currentTime + 0.05]);
+  assert.deepEqual(sources.at(-1)?.stopCalls, [], 'stopSfx does not treat the failed start as sounding');
+});
 
 test('stopSfx on an empty set does nothing', () => {
   stopSfx();

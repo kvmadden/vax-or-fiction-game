@@ -45,8 +45,18 @@ test('the default format is widescreen, and an unknown format falls back to it',
   assert.equal(computeScale(widescreen.width, widescreen.height, 'nope' as FormatId), 1);
 });
 
-// Verified this session: computeScale(NaN, 100) and computeScale(100, NaN) return
-// NaN, and computeScale(Infinity, Infinity) returns Infinity. The <= 0 guard does
-// not treat those sizes as unusable, so the stage can receive a scale that is not
-// a finite CSS transform. A single Infinity axis still resolves to the finite axis.
-test.todo('a NaN viewport, or Infinity on both axes, returns the same safe scale as a zero viewport');
+test('a NaN viewport, or Infinity on both axes, returns the same safe scale as a zero viewport', () => {
+  const safe = computeScale(0, 0);
+  assert.equal(safe, 1);
+
+  assert.equal(computeScale(Number.NaN, 100), safe);
+  assert.equal(computeScale(100, Number.NaN), safe);
+  assert.equal(computeScale(Number.NaN, Number.NaN), safe);
+  assert.equal(computeScale(Number.NaN, widescreen.height, 'portrait'), safe);
+  assert.equal(computeScale(Infinity, Infinity), safe);
+  assert.equal(computeScale(Infinity, Infinity, 'square'), safe);
+
+  assert.equal(computeScale(Infinity, 300, 'widescreen'), 300 / widescreen.height, 'one infinite axis still uses the finite axis');
+  assert.equal(computeScale(800, Infinity, 'widescreen'), 800 / widescreen.width, 'one infinite axis still uses the finite axis');
+  assert.equal(computeScale(-Infinity, 300), safe, 'a negative infinity is unusable, like any other negative size');
+});

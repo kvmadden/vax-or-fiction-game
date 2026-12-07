@@ -22,6 +22,8 @@ export function computeScale(windowWidth: number, windowHeight: number, formatId
   const scaleX = windowWidth / format.width;
   const scaleY = windowHeight / format.height;
 
-  // Fit to screen by taking the smaller scale factor
-  return Math.min(scaleX, scaleY);
+  // Fit to screen by taking the smaller scale factor. NaN or two infinities
+  // cannot letterbox, so they use the same fallback as a zero window.
+  const scale = Math.min(scaleX, scaleY);
+  return Number.isFinite(scale) ? scale : 1.0;
 }
