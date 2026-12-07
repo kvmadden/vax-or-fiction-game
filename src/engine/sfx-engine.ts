@@ -106,6 +106,7 @@ export function noteSfxStart(role: string, now = typeof performance !== 'undefin
 export function startSfx(ctx: AudioContext, destination: AudioNode, role: string, volume: number): boolean {
   const buffer = decodedByRole.get(role);
   if (!buffer) return false;
+  let entry: ActiveSfx | undefined;
   try {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
@@ -113,15 +114,20 @@ export function startSfx(ctx: AudioContext, destination: AudioNode, role: string
     gain.gain.value = Math.min(1, Math.max(0, volume));
     source.connect(gain);
     gain.connect(destination);
-    const entry: ActiveSfx = { role, source, gain, ctx };
-    active.add(entry);
+    const started: ActiveSfx = { role, source, gain, ctx };
+    entry = started;
+    active.add(started);
     source.onended = () => {
-      active.delete(entry);
+      active.delete(started);
       try { source.disconnect(); gain.disconnect(); } catch { /* already gone */ }
     };
     source.start();
     return true;
   } catch {
+    if (entry) {
+      active.delete(entry);
+      try { entry.source.disconnect(); entry.gain.disconnect(); } catch { /* already gone */ }
+    }
     return false;
   }
 }
